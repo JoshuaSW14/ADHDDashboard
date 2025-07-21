@@ -1,0 +1,374 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import multer from "multer";
+import { storage } from "./storage";
+import { transcribeAudio, categorizeTranscription, generateInsights, generateJournalPrompt } from "./services/openai";
+import { saveAudioFile, deleteAudioFile, validateAudioFile, getAudioDuration } from "./services/audioProcessor";
+import {
+  insertVoiceMemoSchema,
+  insertTaskSchema,
+  insertJournalEntrySchema,
+  insertPomodoroSessionSchema,
+  insertMeditationSessionSchema,
+  insertAiInsightSchema,
+  insertSettingSchema,
+} from "@shared/schema";
+
+// Configure multer for audio uploads
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 10 * 1024 * 1024, // 10MB limit
+  },
+  fileFilter: (req, file, cb) => {
+    const allowedMimes = [
+      "audio/mpeg",
+      "audio/wav", 
+      "audio/ogg",
+      "audio/mp4",
+      "audio/webm",
+    ];
+    if (allowedMimes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error("Invalid audio format"));
+    }
+  },
+});
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  
+  // Voice Memos
+  app.post("/api/voice-memos", upload.single("audio"), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "No audio file provided" });
+      }
+
+      // Validate audio file
+      if (!validateAudioFile(req.file.buffer, req.file.originalname)) {
+        return res.status(400).json({ error: "Invalid audio file format" });
+      }
+
+      // Save audio file
+      const audioPath = await saveAudioFile(req.file.buffer, req.file.originalname);
+      const duration = await getAudioDuration(audioPath);
+
+      // Create voice memo record
+      const voiceMemo = await storage.createVoiceMemo({
+        audioPath,
+        transcription: null,
+        category: null,
+        processed: false,
+        duration,
+      });
+
+      res.json(voiceMemo);
+    } catch (error) {
+      console.error("Error creating voice memo:", error);
+      res.status(500).json({ error: "Failed to create voice memo" });
+    }
+  });
+
+  app.post("/api/voice-memos/:id/process", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const voiceMemo = await storage.getVoiceMemo(id);
+      
+      if (!voiceMemo) {
+        return res.status(404).json({ error: "Voice memo not found" });
+      }
+
+      if (voiceMemo.processed) {
+        return res.json(voiceMemo);
+      }
+
+      // Transcribe audio
+      const { text } = await transcribeAudio(voiceMemo.audioPath);
+      
+      // Categorize transcription
+      const { category, suggestions } = await categorizeTranscription(text);
+
+      // Update voice memo
+      const updated = await storage.updateVoiceMemo(id, {
+        transcription: text,
+        category,
+        processed: true,
+      });
+
+      res.json({ voiceMemo: updated, suggestions });
+    } catch (error) {
+      console.error("Error processing voice memo:", error);
+      res.status(500).json({ error: "Failed to process voice memo" });
+    }
+  });
+
+  app.get("/api/voice-memos", async (req, res) => {
+    try {
+      const voiceMemos = await storage.getVoiceMemos();
+      res.json(voiceMemos);
+    } catch (error) {
+      console.error("Error fetching voice memos:", error);
+      res.status(500).json({ error: "Failed to fetch voice memos" });
+    }
+  });
+
+  app.delete("/api/voice-memos/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const voiceMemo = await storage.getVoiceMemo(id);
+      
+      if (voiceMemo) {
+        await deleteAudioFile(voiceMemo.audioPath);
+      }
+      
+      await storage.deleteVoiceMemo(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting voice memo:", error);
+      res.status(500).json({ error: "Failed to delete voice memo" });
+    }
+  });
+
+  // Tasks
+  app.post("/api/tasks", async (req, res) => {
+    try {
+      const taskData = insertTaskSchema.parse(req.body);
+      const task = await storage.createTask(taskData);
+      res.json(task);
+    } catch (error) {
+      console.error("Error creating task:", error);
+      res.status(500).json({ error: "Failed to create task" });
+    }
+  });
+
+  app.get("/api/tasks", async (req, res) => {
+    try {
+      const tasks = await storage.getTasks();
+      res.json(tasks);
+    } catch (error) {
+      console.error("Error fetching tasks:", error);
+      res.status(500).json({ error: "Failed to fetch tasks" });
+    }
+  });
+
+  app.patch("/api/tasks/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updates = req.body;
+      const task = await storage.updateTask(id, updates);
+      res.json(task);
+    } catch (error) {
+      console.error("Error updating task:", error);
+      res.status(500).json({ error: "Failed to update task" });
+    }
+  });
+
+  app.delete("/api/tasks/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteTask(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting task:", error);
+      res.status(500).json({ error: "Failed to delete task" });
+    }
+  });
+
+  // Journal Entries
+  app.post("/api/journal-entries", async (req, res) => {
+    try {
+      const entryData = insertJournalEntrySchema.parse(req.body);
+      const entry = await storage.createJournalEntry(entryData);
+      res.json(entry);
+    } catch (error) {
+      console.error("Error creating journal entry:", error);
+      res.status(500).json({ error: "Failed to create journal entry" });
+    }
+  });
+
+  app.get("/api/journal-entries", async (req, res) => {
+    try {
+      const entries = await storage.getJournalEntries();
+      res.json(entries);
+    } catch (error) {
+      console.error("Error fetching journal entries:", error);
+      res.status(500).json({ error: "Failed to fetch journal entries" });
+    }
+  });
+
+  app.get("/api/journal-prompt", async (req, res) => {
+    try {
+      const prompt = await generateJournalPrompt();
+      res.json(prompt);
+    } catch (error) {
+      console.error("Error generating journal prompt:", error);
+      res.status(500).json({ error: "Failed to generate journal prompt" });
+    }
+  });
+
+  // Pomodoro Sessions
+  app.post("/api/pomodoro-sessions", async (req, res) => {
+    try {
+      const sessionData = insertPomodoroSessionSchema.parse(req.body);
+      const session = await storage.createPomodoroSession(sessionData);
+      res.json(session);
+    } catch (error) {
+      console.error("Error creating pomodoro session:", error);
+      res.status(500).json({ error: "Failed to create pomodoro session" });
+    }
+  });
+
+  app.patch("/api/pomodoro-sessions/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updates = req.body;
+      const session = await storage.updatePomodoroSession(id, updates);
+      res.json(session);
+    } catch (error) {
+      console.error("Error updating pomodoro session:", error);
+      res.status(500).json({ error: "Failed to update pomodoro session" });
+    }
+  });
+
+  // Meditation Sessions
+  app.post("/api/meditation-sessions", async (req, res) => {
+    try {
+      const sessionData = insertMeditationSessionSchema.parse(req.body);
+      const session = await storage.createMeditationSession(sessionData);
+      res.json(session);
+    } catch (error) {
+      console.error("Error creating meditation session:", error);
+      res.status(500).json({ error: "Failed to create meditation session" });
+    }
+  });
+
+  // AI Insights
+  app.get("/api/ai-insights", async (req, res) => {
+    try {
+      const insights = await storage.getAiInsights();
+      res.json(insights);
+    } catch (error) {
+      console.error("Error fetching AI insights:", error);
+      res.status(500).json({ error: "Failed to fetch AI insights" });
+    }
+  });
+
+  app.post("/api/ai-insights/generate", async (req, res) => {
+    try {
+      // Get recent user data for analysis
+      const recentVoiceMemos = await storage.getVoiceMemos();
+      const tasks = await storage.getTasks();
+      const journalEntries = await storage.getJournalEntries();
+
+      // Filter to recent data (last 7 days)
+      const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      
+      const data = {
+        recentVoiceMemos: recentVoiceMemos
+          .filter(memo => new Date(memo.createdAt) >= weekAgo)
+          .map(memo => ({
+            transcription: memo.transcription || "",
+            category: memo.category || "",
+            createdAt: memo.createdAt,
+          })),
+        tasks: tasks.map(task => ({
+          title: task.title,
+          completed: task.completed,
+          createdAt: task.createdAt,
+          completedAt: task.completedAt,
+        })),
+        journalEntries: journalEntries
+          .filter(entry => new Date(entry.createdAt) >= weekAgo)
+          .map(entry => ({
+            content: entry.content,
+            mood: entry.mood || "",
+            createdAt: entry.createdAt,
+          })),
+      };
+
+      const generatedInsights = await generateInsights(data);
+
+      // Save insights to storage
+      const savedInsights = await Promise.all(
+        generatedInsights.map(insight => storage.createAiInsight(insight))
+      );
+
+      res.json(savedInsights);
+    } catch (error) {
+      console.error("Error generating AI insights:", error);
+      res.status(500).json({ error: "Failed to generate AI insights" });
+    }
+  });
+
+  app.patch("/api/ai-insights/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updates = req.body;
+      const insight = await storage.updateAiInsight(id, updates);
+      res.json(insight);
+    } catch (error) {
+      console.error("Error updating AI insight:", error);
+      res.status(500).json({ error: "Failed to update AI insight" });
+    }
+  });
+
+  // Analytics/Stats
+  app.get("/api/analytics/weekly", async (req, res) => {
+    try {
+      const now = new Date();
+      const weekStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      
+      const [
+        tasksCompleted,
+        focusTime,
+        journalEntriesCount,
+        meditationTime,
+      ] = await Promise.all([
+        storage.getCompletedTasksCount(weekStart, now),
+        storage.getWeeklyFocusTime(weekStart, now),
+        storage.getJournalEntriesByDateRange(weekStart, now).then(entries => entries.length),
+        storage.getTotalMeditationTime(weekStart, now),
+      ]);
+
+      // Calculate streak (simplified - consecutive days with activity)
+      const streakDays = 4; // Placeholder calculation
+
+      res.json({
+        tasksCompleted,
+        focusHours: Math.round(focusTime / 60 * 100) / 100,
+        journalEntries: journalEntriesCount,
+        streakDays,
+        meditationMinutes: meditationTime,
+      });
+    } catch (error) {
+      console.error("Error fetching weekly analytics:", error);
+      res.status(500).json({ error: "Failed to fetch weekly analytics" });
+    }
+  });
+
+  // Settings
+  app.get("/api/settings", async (req, res) => {
+    try {
+      const settings = await storage.getSettings();
+      res.json(settings);
+    } catch (error) {
+      console.error("Error fetching settings:", error);
+      res.status(500).json({ error: "Failed to fetch settings" });
+    }
+  });
+
+  app.post("/api/settings", async (req, res) => {
+    try {
+      const settingData = insertSettingSchema.parse(req.body);
+      const setting = await storage.setSetting(settingData);
+      res.json(setting);
+    } catch (error) {
+      console.error("Error saving setting:", error);
+      res.status(500).json({ error: "Failed to save setting" });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}

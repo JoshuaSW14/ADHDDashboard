@@ -1,0 +1,135 @@
+# FocusNest - ADHD-Friendly Productivity Dashboard
+
+## Overview
+
+FocusNest is a full-stack web application designed as an ADHD-friendly productivity dashboard. It combines modern React frontend with a Node.js/Express backend to provide a comprehensive suite of productivity tools including voice memos, journaling, task management, Pomodoro timers, meditation features, and AI-powered insights.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React 18 with TypeScript
+- **Styling**: TailwindCSS with shadcn/ui component library
+- **State Management**: React Query (TanStack Query) for server state
+- **Routing**: Wouter for client-side routing
+- **Theme System**: next-themes for dark/light mode support
+- **Form Handling**: React Hook Form with Zod validation
+- **Build Tool**: Vite for fast development and optimized builds
+
+### Backend Architecture
+- **Runtime**: Node.js with Express.js framework
+- **Database**: PostgreSQL with Drizzle ORM
+- **Database Provider**: Neon Database (serverless PostgreSQL)
+- **File Uploads**: Multer for handling audio file uploads
+- **AI Integration**: OpenAI API for transcription (Whisper) and text processing (GPT-4o)
+- **Session Management**: Express sessions with PostgreSQL store
+
+## Key Components
+
+### Voice Memo System
+- **Recording**: Browser MediaRecorder API for audio capture
+- **Storage**: Local file system with organized directory structure
+- **Processing**: OpenAI Whisper for transcription and GPT-4o for categorization
+- **Categories**: Task, Idea, Update, or General Thought
+- **AI Suggestions**: Automated recommendations based on transcription content
+
+### Task Management
+- **CRUD Operations**: Full task lifecycle management
+- **Categorization**: Work, Personal, School categories with color coding
+- **Subtasks**: Nested task support with completion tracking
+- **Priority Levels**: Low, Medium, High priority system
+- **Streak Tracking**: Completion streak counting for motivation
+
+### Journaling System
+- **Daily Prompts**: AI-generated daily reflection questions
+- **Mood Tracking**: Emoji-based mood selection
+- **Voice Entries**: Integration with voice memo system
+- **Tag System**: Flexible tagging for entry organization
+
+### Pomodoro Timer
+- **Multiple Presets**: 25/5, 15/3, and 50/10 minute configurations
+- **Visual Progress**: Real-time countdown with progress indicators
+- **Session Tracking**: Automatic logging of focus sessions
+- **Reflection Prompts**: Post-session reflection and rating system
+
+### AI Insights Engine
+- **Pattern Analysis**: Behavioral pattern recognition across user data
+- **Suggestions**: Intelligent recommendations for task prioritization
+- **Trend Detection**: Weekly and monthly progress analysis
+- **Actionable Insights**: Specific recommendations with dismiss/act options
+
+### Meditation & Focus
+- **Guided Sessions**: Breathing exercises and meditation tracks
+- **Ambient Audio**: Lo-fi background audio during work sessions
+- **Session Logging**: Tracking of meditation practice
+- **Integration**: Seamless connection with Pomodoro timer
+
+## Data Flow
+
+### Voice Memo Processing
+1. User records audio via browser MediaRecorder
+2. Audio blob converted to File and uploaded via multipart/form-data
+3. Server saves audio file to disk and calls OpenAI Whisper for transcription
+4. GPT-4o analyzes transcription for categorization and suggestion generation
+5. Results stored in database with original audio path reference
+6. Frontend displays transcription with AI-generated action suggestions
+
+### Task Management Flow
+1. User creates/edits tasks through React Hook Form with Zod validation
+2. Frontend sends validated data to Express API endpoints
+3. Server validates and stores data using Drizzle ORM queries
+4. React Query automatically updates frontend cache
+5. Real-time UI updates reflect changes across all components
+
+### AI Insights Generation
+1. Background service analyzes user activity patterns
+2. Cross-references tasks, journal entries, and voice memos
+3. Generates insights using OpenAI API with structured prompts
+4. Stores insights with timestamps and actionability flags
+5. Frontend polls for new insights and displays with appropriate urgency
+
+## External Dependencies
+
+### Core Infrastructure
+- **Database**: Neon Database (serverless PostgreSQL)
+- **AI Services**: OpenAI API (Whisper, GPT-4o)
+- **File Storage**: Local filesystem with configurable upload directory
+- **Session Storage**: PostgreSQL-backed session store
+
+### UI Components
+- **shadcn/ui**: Complete component library built on Radix UI primitives
+- **Radix UI**: Accessible, unstyled component primitives
+- **TailwindCSS**: Utility-first CSS framework
+- **Lucide Icons**: Modern icon library
+
+### Development Tools
+- **TypeScript**: Full type safety across frontend and backend
+- **Drizzle Kit**: Database migration and introspection tools
+- **Vite**: Fast development server and build tool
+- **ESBuild**: Fast backend bundling for production
+
+## Deployment Strategy
+
+### Development Environment
+- **Frontend**: Vite dev server with HMR and error overlay
+- **Backend**: tsx with hot reload for TypeScript execution
+- **Database**: Development connection to Neon database
+- **File Uploads**: Local uploads directory with automatic creation
+
+### Production Build
+- **Frontend**: Vite build to static assets served by Express
+- **Backend**: ESBuild compilation to single JavaScript file
+- **Database**: Production Neon database with connection pooling
+- **File Storage**: Organized uploads directory structure
+- **Process Management**: Node.js process with environment-based configuration
+
+### Environment Configuration
+- **DATABASE_URL**: PostgreSQL connection string (required)
+- **OPENAI_API_KEY**: OpenAI API authentication (required)
+- **NODE_ENV**: Environment flag for development/production modes
+- **Session Secrets**: Secure session management configuration
+
+The application follows a modern full-stack architecture with clear separation of concerns, comprehensive error handling, and scalable data patterns designed specifically for ADHD-friendly productivity workflows.

@@ -1,0 +1,199 @@
+import OpenAI from "openai";
+import fs from "fs";
+
+const openai = new OpenAI({ 
+  apiKey: process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY_ENV_VAR || ""
+});
+
+/**
+ * Transcribe audio file using OpenAI Whisper
+ * @param audioFilePath - Path to the audio file
+ * @returns Transcription text and duration
+ */
+export async function transcribeAudio(audioFilePath: string): Promise<{ text: string }> {
+  try {
+    const audioReadStream = fs.createReadStream(audioFilePath);
+    
+    const transcription = await openai.audio.transcriptions.create({
+      file: audioReadStream,
+      model: "whisper-1",
+    });
+
+    return {
+      text: transcription.text,
+    };
+  } catch (error) {
+    console.error("Error transcribing audio:", error);
+    throw new Error("Failed to transcribe audio: " + (error as Error).message);
+  }
+}
+
+/**
+ * Categorize transcribed text using GPT-4o
+ * @param text - The transcribed text to categorize
+ * @returns Category and confidence score
+ */
+export async function categorizeTranscription(text: string): Promise<{
+  category: "task" | "idea" | "update" | "thought";
+  confidence: number;
+  suggestions: Array<{ action: string; description: string }>;
+}> {
+  try {
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o", // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
+      messages: [
+        {
+          role: "system",
+          content: `You are an AI assistant that categorizes voice memo transcriptions for an ADHD-friendly productivity app. 
+          
+          Analyze the text and categorize it as one of:
+          - "task": Actionable items, to-dos, reminders
+          - "idea": Creative thoughts, brainstorming, future possibilities
+          - "update": Progress reports, status updates, completed items
+          - "thought": General reflections, feelings, observations
+          
+          Also provide actionable suggestions based on the content. Respond with JSON in this exact format:
+          {
+            "category": "task|idea|update|thought",
+            "confidence": 0.0-1.0,
+            "suggestions": [
+              {
+                "action": "create_task|add_idea|update_progress|save_thought",
+                "description": "Brief description of the suggested action"
+              }
+            ]
+          }`,
+        },
+        {
+          role: "user",
+          content: `Categorize this transcription: "${text}"`,
+        },
+      ],
+      response_format: { type: "json_object" },
+    });
+
+    const result = JSON.parse(response.choices[0].message.content || "{}");
+    
+    return {
+      category: result.category || "thought",
+      confidence: Math.max(0, Math.min(1, result.confidence || 0.5)),
+      suggestions: result.suggestions || [],
+    };
+  } catch (error) {
+    console.error("Error categorizing transcription:", error);
+    throw new Error("Failed to categorize transcription: " + (error as Error).message);
+  }
+}
+
+/**
+ * Generate AI insights based on user patterns
+ * @param data - User activity data
+ * @returns AI-generated insights and suggestions
+ */
+export async function generateInsights(data: {
+  recentVoiceMemos: Array<{ transcription: string; category: string; createdAt: Date }>;
+  tasks: Array<{ title: string; completed: boolean; createdAt: Date; completedAt?: Date | null }>;
+  journalEntries: Array<{ content: string; mood?: string; createdAt: Date }>;
+}): Promise<Array<{
+  type: "pattern" | "suggestion" | "alert";
+  title: string;
+  description: string;
+  priority: "low" | "medium" | "high";
+  actionType?: "create_task" | "reschedule" | "archive";
+  relatedData?: Record<string, any>;
+}>> {
+  try {
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o", // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
+      messages: [
+        {
+          role: "system",
+          content: `You are an AI productivity coach for people with ADHD. Analyze user activity patterns and provide helpful insights.
+          
+          Look for:
+          - Repeated mentions of topics/tasks that might need prioritization
+          - Tasks that have been idle for too long
+          - Productivity patterns and peak performance times
+          - Mood patterns from journal entries
+          - Opportunities for better task management
+          
+          Generate 1-3 actionable insights. Respond with JSON in this format:
+          {
+            "insights": [
+              {
+                "type": "pattern|suggestion|alert",
+                "title": "Brief title",
+                "description": "Helpful description with actionable advice",
+                "priority": "low|medium|high",
+                "actionType": "create_task|reschedule|archive", // optional
+                "relatedData": {} // optional additional context
+              }
+            ]
+          }`,
+        },
+        {
+          role: "user",
+          content: JSON.stringify(data, null, 2),
+        },
+      ],
+      response_format: { type: "json_object" },
+    });
+
+    const result = JSON.parse(response.choices[0].message.content || "{}");
+    return result.insights || [];
+  } catch (error) {
+    console.error("Error generating insights:", error);
+    throw new Error("Failed to generate insights: " + (error as Error).message);
+  }
+}
+
+/**
+ * Generate daily journal prompts
+ * @returns A personalized journal prompt
+ */
+export async function generateJournalPrompt(): Promise<{ prompt: string; emoji: string }> {
+  try {
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o", // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
+      messages: [
+        {
+          role: "system",
+          content: `Generate a brief, ADHD-friendly journal prompt that encourages positive reflection. 
+          The prompt should be:
+          - Short and focused (1-2 sentences max)
+          - Positive and encouraging
+          - Easy to answer
+          - Focused on achievements, gratitude, or self-awareness
+          
+          Respond with JSON:
+          {
+            "prompt": "Your journal prompt here",
+            "emoji": "A single relevant emoji"
+          }`,
+        },
+        {
+          role: "user",
+          content: "Generate a daily journal prompt for today.",
+        },
+      ],
+      response_format: { type: "json_object" },
+    });
+
+    const result = JSON.parse(response.choices[0].message.content || "{}");
+    return {
+      prompt: result.prompt || "What's one thing that went well today?",
+      emoji: result.emoji || "✨",
+    };
+  } catch (error) {
+    console.error("Error generating journal prompt:", error);
+    // Fallback prompts
+    const fallbackPrompts = [
+      { prompt: "What's one win from today?", emoji: "🎉" },
+      { prompt: "What made you smile today?", emoji: "😊" },
+      { prompt: "What are you grateful for right now?", emoji: "🙏" },
+      { prompt: "What did you learn about yourself today?", emoji: "🌟" },
+      { prompt: "What small accomplishment are you proud of?", emoji: "💪" },
+    ];
+    return fallbackPrompts[Math.floor(Math.random() * fallbackPrompts.length)];
+  }
+}
