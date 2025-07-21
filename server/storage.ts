@@ -79,6 +79,74 @@ export class MemStorage implements IStorage {
   private currentMeditationId = 1;
   private currentInsightId = 1;
   private currentSettingId = 1;
+  
+  constructor() {
+    this.initializeSampleData();
+  }
+  
+  private initializeSampleData() {
+    const now = new Date();
+    const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const dayBeforeYesterday = new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000);
+    
+    // Add sample tasks
+    const task1: Task = {
+      id: this.currentTaskId++,
+      title: "Review project documentation",
+      description: "Go through all the technical specs and update notes",
+      category: "work",
+      priority: "high",
+      completed: true,
+      subtasks: ["Read main docs", "Update changelog"],
+      streakCount: 1,
+      createdAt: dayBeforeYesterday,
+      completedAt: yesterday,
+      dueDate: null
+    };
+    
+    const task2: Task = {
+      id: this.currentTaskId++,
+      title: "Weekly grocery shopping",
+      description: "Buy ingredients for healthy meals this week",
+      category: "personal",
+      priority: "medium",
+      completed: false,
+      subtasks: ["Make shopping list", "Check budget", "Visit store"],
+      streakCount: 0,
+      createdAt: yesterday,
+      completedAt: null,
+      dueDate: null
+    };
+    
+    this.tasks.set(task1.id, task1);
+    this.tasks.set(task2.id, task2);
+    
+    // Add sample journal entry
+    const journal1: JournalEntry = {
+      id: this.currentJournalId++,
+      content: "Today was productive! Managed to complete several important tasks and felt focused throughout the day.",
+      mood: "happy",
+      tags: ["productive", "focused"],
+      isVoiceEntry: false,
+      createdAt: yesterday
+    };
+    
+    this.journalEntries.set(journal1.id, journal1);
+    
+    // Add sample AI insight
+    const insight1: AiInsight = {
+      id: this.currentInsightId++,
+      title: "Focus Pattern Detected",
+      description: "You tend to be most productive in the morning hours. Consider scheduling important tasks before noon.",
+      type: "pattern",
+      priority: "medium",
+      dismissed: false,
+      actionable: true,
+      createdAt: yesterday
+    };
+    
+    this.aiInsights.set(insight1.id, insight1);
+  }
 
   // Voice Memos
   async createVoiceMemo(insertVoiceMemo: InsertVoiceMemo): Promise<VoiceMemo> {
