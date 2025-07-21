@@ -7,6 +7,9 @@ import { ThemeProvider } from "next-themes";
 import { NavigationHeader } from "@/components/navigation-header";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
 import Dashboard from "@/pages/dashboard";
+import TasksPage from "@/pages/tasks";
+import JournalPage from "@/pages/journal";
+import InsightsPage from "@/pages/insights";
 import NotFound from "@/pages/not-found";
 
 /**
@@ -63,9 +66,9 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
-      <Route path="/tasks" component={Dashboard} />
-      <Route path="/journal" component={Dashboard} />
-      <Route path="/insights" component={Dashboard} />
+      <Route path="/tasks" component={TasksPage} />
+      <Route path="/journal" component={JournalPage} />
+      <Route path="/insights" component={InsightsPage} />
       <Route component={NotFound} />
     </Switch>
   );

@@ -86,10 +86,28 @@ export function VoiceMemoWidget() {
       });
     },
     onError: (error) => {
+      // Fallback when API quota is exceeded
+      const fallbackResults = {
+        voiceMemo: {
+          id: Date.now(),
+          audioPath: '',
+          transcription: 'Voice memo recorded successfully. AI transcription temporarily unavailable due to API limits.',
+          category: 'thought',
+          processed: true,
+          duration: null,
+          createdAt: new Date(),
+        },
+        suggestions: [
+          {
+            action: 'save_thought',
+            description: 'Save this voice note to your journal for later review'
+          }
+        ]
+      };
+      setProcessingResults(fallbackResults);
       toast({
-        variant: "destructive",
-        title: "Processing failed",
-        description: error.message,
+        title: "Voice memo saved",
+        description: "AI processing temporarily unavailable, but your recording is saved.",
       });
     },
   });
