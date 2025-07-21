@@ -1,0 +1,62 @@
+Build me a full-stack web application called “FocusNest,” designed as an ADHD-friendly productivity dashboard. It should be built using React for the frontend and Node.js with Express for the backend. Store data in a simple JSON-based flat-file system or use Replit DB.
+
+Features to include:
+1. **Voice Memo Assistant**:
+   - Ability to record and store voice memos in MP3 or WAV format.
+   - After recording, transcribe the memo using OpenAI Whisper or another speech-to-text library.
+   - Use AI (GPT or simple NLP) to categorize the transcription as either:
+     - A new task
+     - A new idea
+     - A task update
+     - A general thought
+   - Save the original audio and the transcription.
+   - After transcription, display AI-powered suggestions like “Create task for…” or “Add this to ideas.”
+
+2. **Quick-Pulse Journaling**:
+   - Daily prompts like “What’s one win today?” with emoji tags for mood.
+   - Option for voice or text journal input.
+   - Store journal entries by day, with basic tag filtering.
+
+3. **Pomodoro Timer**:
+   - 25/5 and 15/3 timers with visual progress.
+   - After each session, show journaling or reflection prompt popup.
+
+4. **Task Management**:
+   - Ability to create, edit, delete tasks.
+   - Support subtasks and completion streaks.
+   - Add color tags or categories (e.g., “School,” “Personal,” “Work”).
+
+5. **Meditation / Focus Mode**:
+   - Embedded 3-minute guided meditation audio.
+   - Or embed ambient lo-fi audio during Pomodoro.
+
+6. **Weekly Reflection View**:
+   - Weekly summary of task completion, focus time, journal entries.
+   - Display trend chart (use Chart.js or similar).
+
+7. **AI Suggestions**:
+   - Based on recent voice entries, journaling, and tasks, surface suggestions like:
+     - “You’ve mentioned this idea 3 times. Want to prioritize it?”
+     - “This task has been idle for 4 days. Reschedule?”
+
+8. **Clean UI**:
+   - Use TailwindCSS or styled-components.
+   - Include dark/light mode toggle.
+
+Technical requirements:
+- Follow clean code and modern JavaScript/React standards.
+- Use functional components and React Hooks.
+- Add JSDoc-style comments to functions and components.
+- Add unit tests using Jest and React Testing Library for all components and helper functions.
+- Include end-to-end tests using Playwright or Cypress for flows like:
+   - Recording voice memo → transcribing → categorizing → accepting suggestion.
+   - Creating task → completing Pomodoro → journaling.
+- Organize project with a clear folder structure (components, routes, services, utils, tests).
+- Include README with setup instructions, architecture overview, and feature list.
+- Deploy the app locally in Replit (no external cloud needed unless storage exceeds free limits).
+
+Optional:
+- Allow export/import of data as JSON.
+- Add keyboard shortcuts for creating new entries, toggling timers, etc.
+
+Give me the complete codebase structured across multiple files and folders so I can start editing right away.
