@@ -17,6 +17,7 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const durationIntervalRef = useRef<NodeJS.Timeout | null>(null);
+  const mimeTypeRef = useRef<string>('audio/webm');
 
   const startRecording = useCallback(async () => {
     try {
@@ -52,6 +53,9 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
         mimeType = 'audio/webm'; // Default assumption
       }
       
+      // Store mimeType for later use
+      mimeTypeRef.current = mimeType;
+      
       mediaRecorderRef.current = mediaRecorder;
 
       // Handle data available
@@ -85,7 +89,7 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
       }
 
       mediaRecorderRef.current.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: mimeType });
+        const blob = new Blob(chunksRef.current, { type: mimeTypeRef.current });
         
         // Cleanup
         if (streamRef.current) {
