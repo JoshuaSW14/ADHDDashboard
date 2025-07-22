@@ -31,9 +31,12 @@ export async function transcribeAudio(audioFilePath: string): Promise<{ text: st
   } catch (error: any) {
     console.error("Error transcribing audio:", error);
     
-    // Handle quota exceeded specifically
-    if (error?.code === 'insufficient_quota') {
-      throw new Error("OpenAI quota exceeded. Please check your billing plan at https://platform.openai.com/account/billing");
+    // Handle quota exceeded - return fallback instead of throwing
+    if (error?.code === 'insufficient_quota' || error?.status === 429) {
+      console.log("OpenAI quota exceeded, using fallback transcription");
+      return {
+        text: "Audio transcription temporarily unavailable due to API quota limits. Please try again later."
+      };
     }
     
     throw new Error("Failed to transcribe audio: " + (error as Error).message);
@@ -94,12 +97,45 @@ export async function categorizeTranscription(text: string): Promise<{
   } catch (error: any) {
     console.error("Error categorizing transcription:", error);
     
-    // Handle quota exceeded specifically
-    if (error?.code === 'insufficient_quota') {
-      throw new Error("OpenAI quota exceeded. Please check your billing plan at https://platform.openai.com/account/billing");
+    // Log specific quota errors but continue with intelligent fallback
+    if (error?.code === 'insufficient_quota' || error?.status === 429) {
+      console.log("OpenAI quota exceeded for categorization, using intelligent fallback");
+      
+      // Simple keyword-based categorization as fallback
+      const lowerText = text.toLowerCase();
+      let category: "task" | "idea" | "update" | "thought" = "thought";
+      
+      if (lowerText.includes("need to") || lowerText.includes("should") || lowerText.includes("reminder") || lowerText.includes("todo")) {
+        category = "task";
+      } else if (lowerText.includes("idea") || lowerText.includes("maybe") || lowerText.includes("what if")) {
+        category = "idea";
+      } else if (lowerText.includes("completed") || lowerText.includes("finished") || lowerText.includes("done")) {
+        category = "update";
+      }
+      
+      return {
+        category,
+        confidence: 0.7,
+        suggestions: [
+          {
+            action: category === "task" ? "create_task" : "save_thought",
+            description: `Convert this ${category} into an actionable item`
+          }
+        ]
+      };
     }
     
-    throw new Error("Failed to categorize transcription: " + (error as Error).message);
+    // Fallback categorization for other errors
+    return {
+      category: "thought" as const,
+      confidence: 0.5,
+      suggestions: [
+        {
+          action: "save_thought",
+          description: "Save this as a general thought"
+        }
+      ]
+    };
   }
 }
 

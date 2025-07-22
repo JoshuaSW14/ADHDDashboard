@@ -51,13 +51,13 @@ export default function CalendarPage() {
     time: '',
     endTime: '',
     allDay: false,
-    type: 'task' as const,
-    priority: 'medium' as const,
+    type: 'task' as CalendarEvent['type'],
+    priority: 'medium' as CalendarEvent['priority'],
     location: ''
   });
 
   // Fetch calendar events
-  const { data: events = [], isLoading } = useQuery({
+  const { data: events = [], isLoading } = useQuery<CalendarEvent[]>({
     queryKey: ['/api/calendar-events']
   });
 
@@ -83,8 +83,8 @@ export default function CalendarPage() {
         time: '',
         endTime: '',
         allDay: false,
-        type: 'task',
-        priority: 'medium',
+        type: 'task' as CalendarEvent['type'],
+        priority: 'medium' as CalendarEvent['priority'],
         location: ''
       });
     }
@@ -106,11 +106,20 @@ export default function CalendarPage() {
     }
   });
 
+  // Calculate calendar range based on view mode
   const monthStart = startOfMonth(currentDate);
   const monthEnd = endOfMonth(currentDate);
-  const weekStart = startOfWeek(monthStart);
-  const weekEnd = endOfWeek(monthEnd);
-  const calendarDays = eachDayOfInterval({ start: weekStart, end: weekEnd });
+  
+  let calendarDays: Date[];
+  if (viewMode === 'week') {
+    const weekStart = startOfWeek(currentDate);
+    const weekEnd = endOfWeek(currentDate);
+    calendarDays = eachDayOfInterval({ start: weekStart, end: weekEnd });
+  } else {
+    const weekStart = startOfWeek(monthStart);
+    const weekEnd = endOfWeek(monthEnd);
+    calendarDays = eachDayOfInterval({ start: weekStart, end: weekEnd });
+  }
 
   const getEventTypeIcon = (type: CalendarEvent['type']) => {
     switch (type) {
@@ -287,17 +296,32 @@ export default function CalendarPage() {
             <Button 
               variant="outline" 
               size="sm"
-              onClick={() => setCurrentDate(subMonths(currentDate, 1))}
+              onClick={() => {
+                if (viewMode === 'week') {
+                  setCurrentDate(new Date(currentDate.getTime() - 7 * 24 * 60 * 60 * 1000));
+                } else {
+                  setCurrentDate(subMonths(currentDate, 1));
+                }
+              }}
             >
               <ChevronLeft className="w-4 h-4" />
             </Button>
             <h2 className="text-lg font-semibold min-w-[200px] text-center">
-              {format(currentDate, 'MMMM yyyy')}
+              {viewMode === 'week' 
+                ? `Week of ${format(startOfWeek(currentDate), 'MMM d, yyyy')}`
+                : format(currentDate, 'MMMM yyyy')
+              }
             </h2>
             <Button 
               variant="outline" 
               size="sm"
-              onClick={() => setCurrentDate(addMonths(currentDate, 1))}
+              onClick={() => {
+                if (viewMode === 'week') {
+                  setCurrentDate(new Date(currentDate.getTime() + 7 * 24 * 60 * 60 * 1000));
+                } else {
+                  setCurrentDate(addMonths(currentDate, 1));
+                }
+              }}
             >
               <ChevronRight className="w-4 h-4" />
             </Button>
@@ -324,16 +348,16 @@ export default function CalendarPage() {
             </div>
 
             {/* Calendar Days */}
-            <div className="grid grid-cols-7 gap-2">
+            <div className={`grid gap-2 ${viewMode === 'week' ? 'grid-cols-7' : 'grid-cols-7'}`}>
               {calendarDays.map((day) => {
                 const dayEvents = getEventsForDate(day);
-                const isCurrentMonth = isSameMonth(day, currentDate);
+                const isCurrentMonth = viewMode === 'week' || isSameMonth(day, currentDate);
                 const isDayToday = isToday(day);
 
                 return (
                   <div
                     key={day.toISOString()}
-                    className={`min-h-[100px] p-2 border rounded-lg cursor-pointer transition-colors ${
+                    className={`${viewMode === 'week' ? 'min-h-[120px]' : 'min-h-[100px]'} p-2 border rounded-lg cursor-pointer transition-colors ${
                       isDayToday 
                         ? 'bg-primary/10 border-primary/20' 
                         : isCurrentMonth 
@@ -343,10 +367,13 @@ export default function CalendarPage() {
                     onClick={() => openNewEventDialog(day)}
                   >
                     <div className={`text-sm font-medium mb-2 ${isDayToday ? 'text-primary' : ''}`}>
-                      {format(day, 'd')}
+                      {viewMode === 'week' 
+                        ? format(day, 'EEE d') 
+                        : format(day, 'd')
+                      }
                     </div>
                     <div className="space-y-1">
-                      {dayEvents.slice(0, 2).map((event: CalendarEvent) => (
+                      {dayEvents.slice(0, viewMode === 'week' ? 4 : 2).map((event: CalendarEvent) => (
                         <div
                           key={event.id}
                           className={`text-xs p-1 rounded border text-wrap ${getEventTypeColor(event.type)} ${
@@ -374,9 +401,9 @@ export default function CalendarPage() {
                           )}
                         </div>
                       ))}
-                      {dayEvents.length > 2 && (
-                        <div className="text-xs text-muted-foreground">
-                          +{dayEvents.length - 2} more
+                      {dayEvents.length > (viewMode === 'week' ? 4 : 2) && (
+                        <div className="text-xs text-muted-foreground text-center">
+                          +{dayEvents.length - (viewMode === 'week' ? 4 : 2)} more
                         </div>
                       )}
                     </div>
