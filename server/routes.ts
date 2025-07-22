@@ -27,11 +27,19 @@ const upload = multer({
       "audio/ogg",
       "audio/mp4",
       "audio/webm",
+      "audio/webm;codecs=opus", // Specific codec variant
     ];
-    if (allowedMimes.includes(file.mimetype)) {
+    
+    // Check if the mime type starts with any allowed type (for codec variants)
+    const isAllowed = allowedMimes.some(mime => 
+      file.mimetype === mime || file.mimetype.startsWith(mime.split(';')[0])
+    );
+    
+    if (isAllowed) {
       cb(null, true);
     } else {
-      cb(new Error("Invalid audio format"));
+      console.log(`Rejected audio file with MIME type: ${file.mimetype}`);
+      cb(new Error(`Invalid audio format: ${file.mimetype}`));
     }
   },
 });

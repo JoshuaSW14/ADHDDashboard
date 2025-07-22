@@ -31,7 +31,7 @@ export default function Dashboard() {
         <div className="relative flex items-center justify-between">
           <div>
             <h2 className="text-3xl font-bold text-foreground mb-2">
-              Good afternoon, Alex! 👋
+              Good afternoon, Josh! 👋
             </h2>
             <p className="text-lg text-muted-foreground">
               You've completed 5 tasks today. Keep up the momentum!
