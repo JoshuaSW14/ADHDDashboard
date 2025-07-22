@@ -12,6 +12,9 @@ import {
   insertMeditationSessionSchema,
   insertAiInsightSchema,
   insertSettingSchema,
+  insertProjectSchema,
+  insertProjectTaskSchema,
+  insertCalendarEventSchema,
 } from "@shared/schema";
 
 // Configure multer for audio uploads
@@ -377,6 +380,88 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error saving setting:", error);
       res.status(500).json({ error: "Failed to save setting" });
+    }
+  });
+
+  // Voice Memos History routes (already exist in the API, just ensuring they're accessible)
+  // Additional routes for new features
+  
+  // Projects routes  
+  app.get("/api/projects", async (req, res) => {
+    try {
+      const projects = await storage.getProjects();
+      res.json(projects);
+    } catch (error) {
+      console.error("Error fetching projects:", error);
+      res.status(500).json({ error: "Failed to fetch projects" });
+    }
+  });
+
+  app.post("/api/projects", async (req, res) => {
+    try {
+      const projectData = insertProjectSchema.parse(req.body);
+      const project = await storage.createProject(projectData);
+      res.json(project);
+    } catch (error) {
+      console.error("Error creating project:", error);
+      res.status(500).json({ error: "Failed to create project" });
+    }
+  });
+
+  app.post("/api/project-tasks", async (req, res) => {
+    try {
+      const taskData = insertProjectTaskSchema.parse(req.body);
+      const task = await storage.createProjectTask(taskData);
+      res.json(task);
+    } catch (error) {
+      console.error("Error creating project task:", error);
+      res.status(500).json({ error: "Failed to create project task" });
+    }
+  });
+
+  app.patch("/api/project-tasks/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updates = req.body;
+      const task = await storage.updateProjectTask(id, updates);
+      res.json(task);
+    } catch (error) {
+      console.error("Error updating project task:", error);
+      res.status(500).json({ error: "Failed to update project task" });
+    }
+  });
+
+  // Calendar Events routes
+  app.get("/api/calendar-events", async (req, res) => {
+    try {
+      const events = await storage.getCalendarEvents();
+      res.json(events);
+    } catch (error) {
+      console.error("Error fetching calendar events:", error);
+      res.status(500).json({ error: "Failed to fetch calendar events" });
+    }
+  });
+
+  app.post("/api/calendar-events", async (req, res) => {
+    try {
+      const eventData = insertCalendarEventSchema.parse(req.body);
+      const event = await storage.createCalendarEvent(eventData);
+      res.json(event);
+    } catch (error) {
+      console.error("Error creating calendar event:", error);
+      res.status(500).json({ error: "Failed to create calendar event" });
+    }
+  });
+
+  app.patch("/api/calendar-events/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updates = req.body;
+      const event = await storage.updateCalendarEvent(id, updates);
+      res.json(event);
+    } catch (error) {
+      console.error("Error updating calendar event:", error);
+      res.status(500).json({ error: "Failed to update calendar event" });
     }
   });
 

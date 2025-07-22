@@ -13,6 +13,12 @@ import {
   InsertAiInsight,
   Setting,
   InsertSetting,
+  Project,
+  InsertProject,
+  ProjectTask,
+  InsertProjectTask,
+  CalendarEvent,
+  InsertCalendarEvent,
   voiceMemos,
   tasks,
   journalEntries,
@@ -20,6 +26,9 @@ import {
   meditationSessions,
   aiInsights,
   settings,
+  projects,
+  projectTasks,
+  calendarEvents,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, gte, lte, and, desc } from "drizzle-orm";
@@ -70,6 +79,26 @@ export interface IStorage {
   getSetting(key: string): Promise<Setting | undefined>;
   setSetting(setting: InsertSetting): Promise<Setting>;
   getSettings(): Promise<Setting[]>;
+
+  // Projects
+  createProject(project: InsertProject): Promise<Project>;
+  getProjects(): Promise<Project[]>;
+  getProject(id: number): Promise<Project | undefined>;
+  updateProject(id: number, updates: Partial<Project>): Promise<Project>;
+  deleteProject(id: number): Promise<void>;
+
+  // Project Tasks
+  createProjectTask(task: InsertProjectTask): Promise<ProjectTask>;
+  getProjectTasks(projectId?: number): Promise<ProjectTask[]>;
+  updateProjectTask(id: number, updates: Partial<ProjectTask>): Promise<ProjectTask>;
+  deleteProjectTask(id: number): Promise<void>;
+
+  // Calendar Events
+  createCalendarEvent(event: InsertCalendarEvent): Promise<CalendarEvent>;
+  getCalendarEvents(): Promise<CalendarEvent[]>;
+  getCalendarEvent(id: number): Promise<CalendarEvent | undefined>;
+  updateCalendarEvent(id: number, updates: Partial<CalendarEvent>): Promise<CalendarEvent>;
+  deleteCalendarEvent(id: number): Promise<void>;
 }
 
 export class MemStorage implements IStorage {
@@ -440,6 +469,65 @@ export class MemStorage implements IStorage {
   async getSettings(): Promise<Setting[]> {
     return Array.from(this.settings.values());
   }
+
+  // Projects - stub methods for interface compatibility
+  async createProject(project: InsertProject): Promise<Project> {
+    throw new Error("Projects not implemented in MemStorage");
+  }
+
+  async getProjects(): Promise<Project[]> {
+    return [];
+  }
+
+  async getProject(id: number): Promise<Project | undefined> {
+    return undefined;
+  }
+
+  async updateProject(id: number, updates: Partial<Project>): Promise<Project> {
+    throw new Error("Projects not implemented in MemStorage");
+  }
+
+  async deleteProject(id: number): Promise<void> {
+    // No-op
+  }
+
+  // Project Tasks - stub methods for interface compatibility
+  async createProjectTask(task: InsertProjectTask): Promise<ProjectTask> {
+    throw new Error("Project tasks not implemented in MemStorage");
+  }
+
+  async getProjectTasks(projectId?: number): Promise<ProjectTask[]> {
+    return [];
+  }
+
+  async updateProjectTask(id: number, updates: Partial<ProjectTask>): Promise<ProjectTask> {
+    throw new Error("Project tasks not implemented in MemStorage");
+  }
+
+  async deleteProjectTask(id: number): Promise<void> {
+    // No-op
+  }
+
+  // Calendar Events - stub methods for interface compatibility
+  async createCalendarEvent(event: InsertCalendarEvent): Promise<CalendarEvent> {
+    throw new Error("Calendar events not implemented in MemStorage");
+  }
+
+  async getCalendarEvents(): Promise<CalendarEvent[]> {
+    return [];
+  }
+
+  async getCalendarEvent(id: number): Promise<CalendarEvent | undefined> {
+    return undefined;
+  }
+
+  async updateCalendarEvent(id: number, updates: Partial<CalendarEvent>): Promise<CalendarEvent> {
+    throw new Error("Calendar events not implemented in MemStorage");
+  }
+
+  async deleteCalendarEvent(id: number): Promise<void> {
+    // No-op
+  }
 }
 
 export class DatabaseStorage implements IStorage {
@@ -676,6 +764,111 @@ export class DatabaseStorage implements IStorage {
 
   async getSettings(): Promise<Setting[]> {
     return await db.select().from(settings);
+  }
+
+  // Projects
+  async createProject(project: InsertProject): Promise<Project> {
+    const [newProject] = await db.insert(projects).values(project).returning();
+    return newProject;
+  }
+
+  async getProjects(): Promise<Project[]> {
+    const projectsWithTasks = await db
+      .select()
+      .from(projects)
+      .leftJoin(projectTasks, eq(projects.id, projectTasks.projectId))
+      .orderBy(desc(projects.createdAt));
+
+    // Group tasks by project
+    const projectsMap = new Map();
+    
+    for (const row of projectsWithTasks) {
+      const project = row.projects;
+      const task = row.project_tasks;
+      
+      if (!projectsMap.has(project.id)) {
+        projectsMap.set(project.id, {
+          ...project,
+          tasks: []
+        });
+      }
+      
+      if (task) {
+        projectsMap.get(project.id).tasks.push(task);
+      }
+    }
+
+    // Calculate progress for each project
+    return Array.from(projectsMap.values()).map((project: any) => ({
+      ...project,
+      progress: project.tasks.length > 0 
+        ? Math.round((project.tasks.filter((t: any) => t.completed).length / project.tasks.length) * 100)
+        : 0
+    }));
+  }
+
+  async getProject(id: number): Promise<Project | undefined> {
+    const [project] = await db.select().from(projects).where(eq(projects.id, id));
+    return project;
+  }
+
+  async updateProject(id: number, updates: Partial<Project>): Promise<Project> {
+    const [updated] = await db.update(projects).set({ ...updates, updatedAt: new Date() }).where(eq(projects.id, id)).returning();
+    return updated;
+  }
+
+  async deleteProject(id: number): Promise<void> {
+    await db.delete(projects).where(eq(projects.id, id));
+  }
+
+  // Project Tasks
+  async createProjectTask(task: InsertProjectTask): Promise<ProjectTask> {
+    const [newTask] = await db.insert(projectTasks).values(task).returning();
+    return newTask;
+  }
+
+  async getProjectTasks(projectId?: number): Promise<ProjectTask[]> {
+    if (projectId) {
+      return await db.select().from(projectTasks).where(eq(projectTasks.projectId, projectId));
+    }
+    return await db.select().from(projectTasks);
+  }
+
+  async updateProjectTask(id: number, updates: Partial<ProjectTask>): Promise<ProjectTask> {
+    const updateData: any = { ...updates };
+    if (updates.completed !== undefined) {
+      updateData.completedAt = updates.completed ? new Date() : null;
+    }
+    const [updated] = await db.update(projectTasks).set(updateData).where(eq(projectTasks.id, id)).returning();
+    return updated;
+  }
+
+  async deleteProjectTask(id: number): Promise<void> {
+    await db.delete(projectTasks).where(eq(projectTasks.id, id));
+  }
+
+  // Calendar Events
+  async createCalendarEvent(event: InsertCalendarEvent): Promise<CalendarEvent> {
+    const [newEvent] = await db.insert(calendarEvents).values(event).returning();
+    return newEvent;
+  }
+
+  async getCalendarEvents(): Promise<CalendarEvent[]> {
+    return await db.select().from(calendarEvents).orderBy(calendarEvents.date);
+  }
+
+  async getCalendarEvent(id: number): Promise<CalendarEvent | undefined> {
+    const [event] = await db.select().from(calendarEvents).where(eq(calendarEvents.id, id));
+    return event;
+  }
+
+  async updateCalendarEvent(id: number, updates: Partial<CalendarEvent>): Promise<CalendarEvent> {
+    const [updated] = await db.update(calendarEvents).set({ ...updates, updatedAt: new Date() }).where(eq(calendarEvents.id, id)).returning();
+    return updated;
+  }
+
+  async deleteCalendarEvent(id: number): Promise<void> {
+    await db.delete(calendarEvents).where(eq(calendarEvents.id, id));
   }
 }
 

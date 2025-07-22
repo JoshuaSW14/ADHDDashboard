@@ -10,6 +10,9 @@ import Dashboard from "@/pages/dashboard";
 import TasksPage from "@/pages/tasks";
 import JournalPage from "@/pages/journal";
 import InsightsPage from "@/pages/insights";
+import VoiceMemosPage from "@/pages/voice-memos";
+import ProjectsPage from "@/pages/projects";
+import CalendarPage from "@/pages/calendar";
 import NotFound from "@/pages/not-found";
 
 /**
@@ -69,6 +72,9 @@ function Router() {
       <Route path="/tasks" component={TasksPage} />
       <Route path="/journal" component={JournalPage} />
       <Route path="/insights" component={InsightsPage} />
+      <Route path="/voice-memos" component={VoiceMemosPage} />
+      <Route path="/projects" component={ProjectsPage} />
+      <Route path="/calendar" component={CalendarPage} />
       <Route component={NotFound} />
     </Switch>
   );
