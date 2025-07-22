@@ -112,6 +112,31 @@
     }
   }
 
+  /* Responsive text and layout improvements */
+  .text-responsive {
+    @apply text-sm sm:text-base;
+  }
+  
+  .heading-responsive {
+    @apply text-lg sm:text-xl lg:text-2xl;
+  }
+  
+  .container-responsive {
+    @apply px-3 sm:px-4 lg:px-6 xl:px-8;
+  }
+
+  /* Prevent text overflow and ensure proper word wrapping */
+  .text-wrap {
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    hyphens: auto;
+  }
+
+  /* Better mobile spacing */
+  .mobile-friendly-spacing {
+    @apply space-y-3 sm:space-y-4 lg:space-y-6;
+  }
+
   /* Custom scrollbar for better aesthetics */
   ::-webkit-scrollbar {
     width: 8px;

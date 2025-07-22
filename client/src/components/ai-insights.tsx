@@ -203,34 +203,36 @@ export function AiInsights() {
             {insights.map((insight) => (
               <div
                 key={insight.id}
-                className={`rounded-lg p-4 border ${getInsightColor(insight.type)}`}
+                className={`rounded-lg p-3 sm:p-4 border ${getInsightColor(insight.type)}`}
               >
-                <div className="flex items-start justify-between">
-                  <div className="flex items-start space-x-3 flex-1">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start space-x-2 sm:space-x-3 flex-1 min-w-0">
                     {getInsightIcon(insight.type)}
-                    <div className="flex-1">
-                      <div className="flex items-center space-x-2 mb-1">
-                        <h4 className="text-sm font-medium">{insight.title}</h4>
-                        <Badge className={getPriorityBadgeColor(insight.priority ?? 'medium')}>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 mb-2">
+                        <h4 className="text-sm font-medium text-wrap flex-1">{insight.title}</h4>
+                        <Badge className={`${getPriorityBadgeColor(insight.priority ?? 'medium')} text-xs flex-shrink-0`}>
                           {insight.priority ?? 'medium'}
                         </Badge>
                       </div>
-                      <p className="text-sm text-muted-foreground mb-3">
+                      <p className="text-xs sm:text-sm text-muted-foreground mb-3 text-wrap">
                         {insight.description}
                       </p>
                       
                       {insight.actionType && (
-                        <div className="flex space-x-2">
+                        <div className="flex flex-wrap gap-2">
                           <Button
                             size="sm"
                             onClick={() => handleAcceptSuggestion(insight)}
-                            className="h-7 px-3 text-xs"
+                            className="h-7 px-2 sm:px-3 text-xs"
                           >
                             <Check className="w-3 h-3 mr-1" />
-                            {insight.actionType === 'create_task' && 'Create Task'}
-                            {insight.actionType === 'reschedule' && 'Reschedule'}
-                            {insight.actionType === 'archive' && 'Archive'}
-                            {!['create_task', 'reschedule', 'archive'].includes(insight.actionType) && 'Accept'}
+                            <span className="text-wrap">
+                              {insight.actionType === 'create_task' && 'Create Task'}
+                              {insight.actionType === 'reschedule' && 'Reschedule'}
+                              {insight.actionType === 'archive' && 'Archive'}
+                              {!['create_task', 'reschedule', 'archive'].includes(insight.actionType) && 'Accept'}
+                            </span>
                           </Button>
                         </div>
                       )}
@@ -240,7 +242,7 @@ export function AiInsights() {
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="p-1 h-6 w-6 ml-2"
+                    className="p-1 h-6 w-6 flex-shrink-0"
                     onClick={() => handleDismissInsight(insight.id)}
                   >
                     <X className="w-3 h-3" />
