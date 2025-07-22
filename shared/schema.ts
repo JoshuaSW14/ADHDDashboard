@@ -1,5 +1,6 @@
 import { pgTable, text, serial, integer, boolean, timestamp, json, real } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
+import { relations } from "drizzle-orm";
 import { z } from "zod";
 
 // Voice Memos
@@ -139,3 +140,26 @@ export type InsertAiInsight = z.infer<typeof insertAiInsightSchema>;
 
 export type Setting = typeof settings.$inferSelect;
 export type InsertSetting = z.infer<typeof insertSettingSchema>;
+
+// Define relations between tables
+export const voiceMemoRelations = relations(voiceMemos, ({ many }) => ({
+  journalEntries: many(journalEntries),
+}));
+
+export const taskRelations = relations(tasks, ({ many }) => ({
+  pomodoroSessions: many(pomodoroSessions),
+}));
+
+export const journalEntryRelations = relations(journalEntries, ({ one }) => ({
+  voiceMemo: one(voiceMemos, {
+    fields: [journalEntries.id],
+    references: [voiceMemos.id],
+  }),
+}));
+
+export const pomodoroSessionRelations = relations(pomodoroSessions, ({ one }) => ({
+  task: one(tasks, {
+    fields: [pomodoroSessions.id],
+    references: [tasks.id],
+  }),
+}));
