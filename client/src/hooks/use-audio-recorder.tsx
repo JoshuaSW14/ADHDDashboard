@@ -34,10 +34,23 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
       streamRef.current = stream;
       chunksRef.current = [];
 
-      // Create MediaRecorder
-      const mediaRecorder = new MediaRecorder(stream, {
-        mimeType: 'audio/webm;codecs=opus',
-      });
+      // Create MediaRecorder with fallback formats
+      let mediaRecorder: MediaRecorder;
+      let mimeType = 'audio/webm;codecs=opus';
+      
+      if (MediaRecorder.isTypeSupported(mimeType)) {
+        mediaRecorder = new MediaRecorder(stream, { mimeType });
+      } else if (MediaRecorder.isTypeSupported('audio/webm')) {
+        mimeType = 'audio/webm';
+        mediaRecorder = new MediaRecorder(stream, { mimeType });
+      } else if (MediaRecorder.isTypeSupported('audio/ogg;codecs=opus')) {
+        mimeType = 'audio/ogg;codecs=opus';
+        mediaRecorder = new MediaRecorder(stream, { mimeType });
+      } else {
+        // Fallback to default
+        mediaRecorder = new MediaRecorder(stream);
+        mimeType = 'audio/webm'; // Default assumption
+      }
       
       mediaRecorderRef.current = mediaRecorder;
 
@@ -72,7 +85,7 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
       }
 
       mediaRecorderRef.current.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
+        const blob = new Blob(chunksRef.current, { type: mimeType });
         
         // Cleanup
         if (streamRef.current) {
