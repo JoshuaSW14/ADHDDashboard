@@ -265,10 +265,16 @@ export function VoiceMemoWidget() {
       </CardHeader>
       <CardContent>
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="record">Record & Upload</TabsTrigger>
-            <TabsTrigger value="live">Live Transcription</TabsTrigger>
-            <TabsTrigger value="manual">Manual Entry</TabsTrigger>
+          <TabsList className="grid w-full grid-cols-3 h-auto">
+            <TabsTrigger value="record" className="text-xs sm:text-sm px-2 py-2 text-wrap">
+              Record & Upload
+            </TabsTrigger>
+            <TabsTrigger value="live" className="text-xs sm:text-sm px-2 py-2 text-wrap">
+              Live Transcription
+            </TabsTrigger>
+            <TabsTrigger value="manual" className="text-xs sm:text-sm px-2 py-2 text-wrap">
+              Manual Entry
+            </TabsTrigger>
           </TabsList>
           
           <TabsContent value="record" className="space-y-4">

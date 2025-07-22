@@ -1,9 +1,15 @@
 import OpenAI from "openai";
 import fs from "fs";
 
+if (!process.env.OPENAI_API_KEY) {
+  console.error("OpenAI API key not found. Please set OPENAI_API_KEY environment variable.");
+}
+
 const openai = new OpenAI({ 
-  apiKey: process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY_ENV_VAR || ""
+  apiKey: process.env.OPENAI_API_KEY || ""
 });
+
+console.log("OpenAI initialized with API key:", process.env.OPENAI_API_KEY ? "✓ Present" : "✗ Missing");
 
 /**
  * Transcribe audio file using OpenAI Whisper
@@ -22,8 +28,14 @@ export async function transcribeAudio(audioFilePath: string): Promise<{ text: st
     return {
       text: transcription.text,
     };
-  } catch (error) {
+  } catch (error: any) {
     console.error("Error transcribing audio:", error);
+    
+    // Handle quota exceeded specifically
+    if (error?.code === 'insufficient_quota') {
+      throw new Error("OpenAI quota exceeded. Please check your billing plan at https://platform.openai.com/account/billing");
+    }
+    
     throw new Error("Failed to transcribe audio: " + (error as Error).message);
   }
 }
@@ -79,8 +91,14 @@ export async function categorizeTranscription(text: string): Promise<{
       confidence: Math.max(0, Math.min(1, result.confidence || 0.5)),
       suggestions: result.suggestions || [],
     };
-  } catch (error) {
+  } catch (error: any) {
     console.error("Error categorizing transcription:", error);
+    
+    // Handle quota exceeded specifically
+    if (error?.code === 'insufficient_quota') {
+      throw new Error("OpenAI quota exceeded. Please check your billing plan at https://platform.openai.com/account/billing");
+    }
+    
     throw new Error("Failed to categorize transcription: " + (error as Error).message);
   }
 }
@@ -141,8 +159,14 @@ export async function generateInsights(data: {
 
     const result = JSON.parse(response.choices[0].message.content || "{}");
     return result.insights || [];
-  } catch (error) {
+  } catch (error: any) {
     console.error("Error generating insights:", error);
+    
+    // Handle quota exceeded specifically
+    if (error?.code === 'insufficient_quota') {
+      throw new Error("OpenAI quota exceeded. Please check your billing plan at https://platform.openai.com/account/billing");
+    }
+    
     throw new Error("Failed to generate insights: " + (error as Error).message);
   }
 }
