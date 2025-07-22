@@ -13,7 +13,16 @@ import {
   InsertAiInsight,
   Setting,
   InsertSetting,
+  voiceMemos,
+  tasks,
+  journalEntries,
+  pomodoroSessions,
+  meditationSessions,
+  aiInsights,
+  settings,
 } from "@shared/schema";
+import { db } from "./db";
+import { eq, gte, lte, and, desc } from "drizzle-orm";
 
 export interface IStorage {
   // Voice Memos
@@ -433,4 +442,241 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+export class DatabaseStorage implements IStorage {
+  // Voice Memos
+  async createVoiceMemo(insertVoiceMemo: InsertVoiceMemo): Promise<VoiceMemo> {
+    const [voiceMemo] = await db
+      .insert(voiceMemos)
+      .values(insertVoiceMemo)
+      .returning();
+    return voiceMemo;
+  }
+
+  async getVoiceMemos(): Promise<VoiceMemo[]> {
+    return await db.select().from(voiceMemos).orderBy(desc(voiceMemos.createdAt));
+  }
+
+  async getVoiceMemo(id: number): Promise<VoiceMemo | undefined> {
+    const [voiceMemo] = await db.select().from(voiceMemos).where(eq(voiceMemos.id, id));
+    return voiceMemo;
+  }
+
+  async updateVoiceMemo(id: number, updates: Partial<VoiceMemo>): Promise<VoiceMemo> {
+    const [voiceMemo] = await db
+      .update(voiceMemos)
+      .set(updates)
+      .where(eq(voiceMemos.id, id))
+      .returning();
+    return voiceMemo;
+  }
+
+  async deleteVoiceMemo(id: number): Promise<void> {
+    await db.delete(voiceMemos).where(eq(voiceMemos.id, id));
+  }
+
+  // Tasks
+  async createTask(insertTask: InsertTask): Promise<Task> {
+    const [task] = await db
+      .insert(tasks)
+      .values(insertTask)
+      .returning();
+    return task;
+  }
+
+  async getTasks(): Promise<Task[]> {
+    return await db.select().from(tasks).orderBy(desc(tasks.createdAt));
+  }
+
+  async getTask(id: number): Promise<Task | undefined> {
+    const [task] = await db.select().from(tasks).where(eq(tasks.id, id));
+    return task;
+  }
+
+  async updateTask(id: number, updates: Partial<Task>): Promise<Task> {
+    const [task] = await db
+      .update(tasks)
+      .set(updates)
+      .where(eq(tasks.id, id))
+      .returning();
+    return task;
+  }
+
+  async deleteTask(id: number): Promise<void> {
+    await db.delete(tasks).where(eq(tasks.id, id));
+  }
+
+  async getTasksByCategory(category: string): Promise<Task[]> {
+    return await db.select().from(tasks).where(eq(tasks.category, category));
+  }
+
+  async getCompletedTasksCount(startDate: Date, endDate: Date): Promise<number> {
+    const result = await db
+      .select()
+      .from(tasks)
+      .where(
+        and(
+          eq(tasks.completed, true),
+          gte(tasks.completedAt, startDate),
+          lte(tasks.completedAt, endDate)
+        )
+      );
+    return result.length;
+  }
+
+  // Journal Entries
+  async createJournalEntry(insertJournalEntry: InsertJournalEntry): Promise<JournalEntry> {
+    const [journalEntry] = await db
+      .insert(journalEntries)
+      .values(insertJournalEntry)
+      .returning();
+    return journalEntry;
+  }
+
+  async getJournalEntries(): Promise<JournalEntry[]> {
+    return await db.select().from(journalEntries).orderBy(desc(journalEntries.createdAt));
+  }
+
+  async getJournalEntry(id: number): Promise<JournalEntry | undefined> {
+    const [journalEntry] = await db.select().from(journalEntries).where(eq(journalEntries.id, id));
+    return journalEntry;
+  }
+
+  async updateJournalEntry(id: number, updates: Partial<JournalEntry>): Promise<JournalEntry> {
+    const [journalEntry] = await db
+      .update(journalEntries)
+      .set(updates)
+      .where(eq(journalEntries.id, id))
+      .returning();
+    return journalEntry;
+  }
+
+  async deleteJournalEntry(id: number): Promise<void> {
+    await db.delete(journalEntries).where(eq(journalEntries.id, id));
+  }
+
+  async getJournalEntriesByDateRange(startDate: Date, endDate: Date): Promise<JournalEntry[]> {
+    return await db
+      .select()
+      .from(journalEntries)
+      .where(
+        and(
+          gte(journalEntries.createdAt, startDate),
+          lte(journalEntries.createdAt, endDate)
+        )
+      )
+      .orderBy(desc(journalEntries.createdAt));
+  }
+
+  // Pomodoro Sessions
+  async createPomodoroSession(insertPomodoroSession: InsertPomodoroSession): Promise<PomodoroSession> {
+    const [pomodoroSession] = await db
+      .insert(pomodoroSessions)
+      .values(insertPomodoroSession)
+      .returning();
+    return pomodoroSession;
+  }
+
+  async getPomodoroSessions(): Promise<PomodoroSession[]> {
+    return await db.select().from(pomodoroSessions).orderBy(desc(pomodoroSessions.createdAt));
+  }
+
+  async updatePomodoroSession(id: number, updates: Partial<PomodoroSession>): Promise<PomodoroSession> {
+    const [pomodoroSession] = await db
+      .update(pomodoroSessions)
+      .set(updates)
+      .where(eq(pomodoroSessions.id, id))
+      .returning();
+    return pomodoroSession;
+  }
+
+  async getWeeklyFocusTime(startDate: Date, endDate: Date): Promise<number> {
+    const result = await db
+      .select()
+      .from(pomodoroSessions)
+      .where(
+        and(
+          eq(pomodoroSessions.completed, true),
+          gte(pomodoroSessions.createdAt, startDate),
+          lte(pomodoroSessions.createdAt, endDate)
+        )
+      );
+    return result.reduce((total, session) => total + (session.duration || 0), 0);
+  }
+
+  // Meditation Sessions
+  async createMeditationSession(insertMeditationSession: InsertMeditationSession): Promise<MeditationSession> {
+    const [meditationSession] = await db
+      .insert(meditationSessions)
+      .values(insertMeditationSession)
+      .returning();
+    return meditationSession;
+  }
+
+  async getMeditationSessions(): Promise<MeditationSession[]> {
+    return await db.select().from(meditationSessions).orderBy(desc(meditationSessions.createdAt));
+  }
+
+  async getTotalMeditationTime(startDate: Date, endDate: Date): Promise<number> {
+    const result = await db
+      .select()
+      .from(meditationSessions)
+      .where(
+        and(
+          eq(meditationSessions.completed, true),
+          gte(meditationSessions.createdAt, startDate),
+          lte(meditationSessions.createdAt, endDate)
+        )
+      );
+    return result.reduce((total, session) => total + (session.duration || 0), 0);
+  }
+
+  // AI Insights
+  async createAiInsight(insertAiInsight: InsertAiInsight): Promise<AiInsight> {
+    const [aiInsight] = await db
+      .insert(aiInsights)
+      .values(insertAiInsight)
+      .returning();
+    return aiInsight;
+  }
+
+  async getAiInsights(): Promise<AiInsight[]> {
+    return await db.select().from(aiInsights).orderBy(desc(aiInsights.createdAt));
+  }
+
+  async updateAiInsight(id: number, updates: Partial<AiInsight>): Promise<AiInsight> {
+    const [aiInsight] = await db
+      .update(aiInsights)
+      .set(updates)
+      .where(eq(aiInsights.id, id))
+      .returning();
+    return aiInsight;
+  }
+
+  async deleteAiInsight(id: number): Promise<void> {
+    await db.delete(aiInsights).where(eq(aiInsights.id, id));
+  }
+
+  // Settings
+  async getSetting(key: string): Promise<Setting | undefined> {
+    const [setting] = await db.select().from(settings).where(eq(settings.key, key));
+    return setting;
+  }
+
+  async setSetting(insertSetting: InsertSetting): Promise<Setting> {
+    const [setting] = await db
+      .insert(settings)
+      .values(insertSetting)
+      .onConflictDoUpdate({
+        target: settings.key,
+        set: { value: insertSetting.value, updatedAt: new Date() }
+      })
+      .returning();
+    return setting;
+  }
+
+  async getSettings(): Promise<Setting[]> {
+    return await db.select().from(settings);
+  }
+}
+
+export const storage = new DatabaseStorage();

@@ -2,7 +2,15 @@
 
 ## Overview
 
-FocusNest is a full-stack web application designed as an ADHD-friendly productivity dashboard. It combines modern React frontend with a Node.js/Express backend to provide a comprehensive suite of productivity tools including voice memos, journaling, task management, Pomodoro timers, meditation features, and AI-powered insights.
+FocusNest is a full-stack web application designed as an ADHD-friendly productivity dashboard. It combines modern React frontend with a Node.js/Express backend to provide a comprehensive suite of productivity tools including voice memos, journaling, task management, Pomodoro timers, meditation features, and AI-powered insights. The application now uses PostgreSQL for persistent data storage.
+
+## Recent Changes (January 2025)
+- **Added PostgreSQL Database**: Migrated from in-memory storage to persistent PostgreSQL database with Drizzle ORM
+- **Enhanced Voice Memo System**: Added fallback transcription when OpenAI API quota is exceeded
+- **Improved Meditation Widget**: Added visual breathing exercise with animated circle guide and real-time phase indicators
+- **Working Lo-Fi Music**: Implemented audio context-based ambient sound generation for focus sessions
+- **Real Analytics Data**: Connected weekly progress charts to actual task completion and focus time data
+- **Database Seeding**: Populated with sample tasks, journal entries, and AI insights for demonstration
 
 ## User Preferences
 
@@ -21,10 +29,11 @@ Preferred communication style: Simple, everyday language.
 
 ### Backend Architecture
 - **Runtime**: Node.js with Express.js framework
-- **Database**: PostgreSQL with Drizzle ORM
-- **Database Provider**: Neon Database (serverless PostgreSQL)
-- **File Uploads**: Multer for handling audio file uploads
-- **AI Integration**: OpenAI API for transcription (Whisper) and text processing (GPT-4o)
+- **Database**: PostgreSQL with Drizzle ORM for persistent data storage
+- **Database Provider**: Neon Database (serverless PostgreSQL) with connection pooling
+- **Storage Layer**: DatabaseStorage class implementing full CRUD operations with proper error handling
+- **File Uploads**: Multer for handling audio file uploads to local filesystem
+- **AI Integration**: OpenAI API for transcription (Whisper) and text processing (GPT-4o) with quota fallback handling
 - **Session Management**: Express sessions with PostgreSQL store
 
 ## Key Components
@@ -73,16 +82,16 @@ Preferred communication style: Simple, everyday language.
 1. User records audio via browser MediaRecorder
 2. Audio blob converted to File and uploaded via multipart/form-data
 3. Server saves audio file to disk and calls OpenAI Whisper for transcription
-4. GPT-4o analyzes transcription for categorization and suggestion generation
-5. Results stored in database with original audio path reference
+4. GPT-4o analyzes transcription for categorization and suggestion generation (with fallback handling for API limits)
+5. Results stored in PostgreSQL database with original audio path reference
 6. Frontend displays transcription with AI-generated action suggestions
 
 ### Task Management Flow
 1. User creates/edits tasks through React Hook Form with Zod validation
 2. Frontend sends validated data to Express API endpoints
-3. Server validates and stores data using Drizzle ORM queries
-4. React Query automatically updates frontend cache
-5. Real-time UI updates reflect changes across all components
+3. Server validates and stores data using Drizzle ORM queries to PostgreSQL database
+4. React Query automatically updates frontend cache with real-time invalidation
+5. Real-time UI updates reflect changes across all components with proper error handling
 
 ### AI Insights Generation
 1. Background service analyzes user activity patterns
