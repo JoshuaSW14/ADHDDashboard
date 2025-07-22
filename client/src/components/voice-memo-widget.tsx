@@ -1,11 +1,14 @@
 import { useState, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Mic, Square, Play, Pause, Upload, Check, AlertCircle } from 'lucide-react';
+import { Mic, Square, Play, Pause, Upload, Check, AlertCircle, Headphones } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
 import { useAudioRecorder } from '@/hooks/use-audio-recorder';
+import { useSpeechRecognition } from '@/hooks/use-speech-recognition';
 import { formatDuration, blobToFile, createAudioUrl, cleanupAudioUrl } from '@/lib/audio-utils';
 import { apiRequest } from '@/lib/queryClient';
 import { VoiceMemo } from '@shared/schema';
@@ -29,6 +32,8 @@ export function VoiceMemoWidget() {
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [processingResults, setProcessingResults] = useState<ProcessResponse | null>(null);
+  const [manualTranscript, setManualTranscript] = useState('');
+  const [activeTab, setActiveTab] = useState('record');
   
   const audioRef = useRef<HTMLAudioElement>(null);
   const queryClient = useQueryClient();
@@ -41,6 +46,16 @@ export function VoiceMemoWidget() {
     duration,
     error: recordingError,
   } = useAudioRecorder();
+
+  const {
+    isSupported: speechSupported,
+    startListening,
+    stopListening,
+    transcript: liveTranscript,
+    isListening,
+    error: speechError,
+    resetTranscript,
+  } = useSpeechRecognition();
 
   // Upload voice memo mutation
   const uploadMutation = useMutation({
@@ -86,29 +101,13 @@ export function VoiceMemoWidget() {
       });
     },
     onError: (error) => {
-      // Fallback when API quota is exceeded
-      const fallbackResults = {
-        voiceMemo: {
-          id: Date.now(),
-          audioPath: '',
-          transcription: 'Voice memo recorded successfully. AI transcription temporarily unavailable due to API limits.',
-          category: 'thought',
-          processed: true,
-          duration: null,
-          createdAt: new Date(),
-        },
-        suggestions: [
-          {
-            action: 'save_thought',
-            description: 'Save this voice note to your journal for later review'
-          }
-        ]
-      };
-      setProcessingResults(fallbackResults);
+      // Fallback when API quota is exceeded - suggest using free transcription
       toast({
-        title: "Voice memo saved",
-        description: "AI processing temporarily unavailable, but your recording is saved.",
+        title: "AI Processing unavailable",
+        description: "Try the 'Live Transcription' tab for free speech-to-text using your browser.",
+        variant: "destructive",
       });
+      setActiveTab('live');
     },
   });
 
@@ -141,6 +140,82 @@ export function VoiceMemoWidget() {
     
     const file = blobToFile(audioBlob, `voice_memo_${Date.now()}.webm`);
     uploadMutation.mutate(file);
+  };
+
+  // Handle live transcription save
+  const handleSaveLiveTranscription = () => {
+    if (!liveTranscript.trim()) {
+      toast({
+        title: "No transcription",
+        description: "Please record some speech first.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const fallbackResults = {
+      voiceMemo: {
+        id: Date.now(),
+        audioPath: '',
+        transcription: liveTranscript,
+        category: 'thought',
+        processed: true,
+        duration: null,
+        createdAt: new Date(),
+      },
+      suggestions: [
+        {
+          action: 'save_to_journal',
+          description: 'Save this transcription to your journal'
+        },
+        {
+          action: 'create_task',
+          description: 'Convert this into a task'
+        }
+      ]
+    };
+    
+    setProcessingResults(fallbackResults);
+    toast({
+      title: "Transcription saved",
+      description: "Your voice memo has been transcribed using browser speech recognition.",
+    });
+  };
+
+  // Handle manual transcription save
+  const handleSaveManualTranscription = () => {
+    if (!manualTranscript.trim()) {
+      toast({
+        title: "No transcription",
+        description: "Please enter your transcription first.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const fallbackResults = {
+      voiceMemo: {
+        id: Date.now(),
+        audioPath: audioUrl || '',
+        transcription: manualTranscript,
+        category: 'thought',
+        processed: true,
+        duration: duration,
+        createdAt: new Date(),
+      },
+      suggestions: [
+        {
+          action: 'save_to_journal',
+          description: 'Save this transcription to your journal'
+        }
+      ]
+    };
+    
+    setProcessingResults(fallbackResults);
+    toast({
+      title: "Manual transcription saved",
+      description: "Your transcription has been saved.",
+    });
   };
 
   // Handle audio playback
@@ -185,10 +260,18 @@ export function VoiceMemoWidget() {
       <CardHeader>
         <div className="flex items-center justify-between">
           <CardTitle>Voice Memo Assistant</CardTitle>
-          <Badge variant="secondary">AI-Powered</Badge>
+          <Badge variant="secondary">Free Transcription</Badge>
         </div>
       </CardHeader>
       <CardContent>
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <TabsList className="grid w-full grid-cols-3">
+            <TabsTrigger value="record">Record & Upload</TabsTrigger>
+            <TabsTrigger value="live">Live Transcription</TabsTrigger>
+            <TabsTrigger value="manual">Manual Entry</TabsTrigger>
+          </TabsList>
+          
+          <TabsContent value="record" className="space-y-4">
         <div className="text-center py-8">
           {/* Recording Interface */}
           <div className="relative mb-6">
@@ -361,6 +444,123 @@ export function VoiceMemoWidget() {
             </div>
           )}
         </div>
+          </TabsContent>
+
+          <TabsContent value="live" className="space-y-4">
+            <div className="text-center py-8">
+              {speechSupported ? (
+                <>
+                  <div className="relative mb-6">
+                    <Button
+                      size="lg"
+                      className={`w-20 h-20 rounded-full transition-all duration-300 ${
+                        isListening 
+                          ? 'bg-red-500 hover:bg-red-600 animate-pulse' 
+                          : 'bg-gradient-to-br from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700'
+                      }`}
+                      onClick={isListening ? stopListening : startListening}
+                    >
+                      {isListening ? (
+                        <Square className="w-8 h-8 text-white" />
+                      ) : (
+                        <Headphones className="w-8 h-8 text-white" />
+                      )}
+                    </Button>
+                  </div>
+
+                  <div className="text-sm text-muted-foreground mb-4">
+                    {isListening ? "Listening... Speak clearly into your microphone" : "Click to start live transcription"}
+                  </div>
+
+                  {liveTranscript && (
+                    <div className="bg-muted p-4 rounded-lg mb-4 text-left">
+                      <h4 className="font-medium mb-2">Live Transcription:</h4>
+                      <p className="text-sm">{liveTranscript}</p>
+                    </div>
+                  )}
+
+                  <div className="flex gap-2 justify-center">
+                    <Button 
+                      variant="outline" 
+                      onClick={resetTranscript}
+                      disabled={!liveTranscript}
+                    >
+                      Clear
+                    </Button>
+                    <Button 
+                      onClick={handleSaveLiveTranscription}
+                      disabled={!liveTranscript || isListening}
+                    >
+                      Save Transcription
+                    </Button>
+                  </div>
+
+                  {speechError && (
+                    <Alert className="mt-4">
+                      <AlertCircle className="w-4 h-4" />
+                      <AlertDescription>{speechError}</AlertDescription>
+                    </Alert>
+                  )}
+                </>
+              ) : (
+                <Alert>
+                  <AlertCircle className="w-4 h-4" />
+                  <AlertDescription>
+                    Speech recognition is not supported in this browser. Try Chrome or Edge.
+                  </AlertDescription>
+                </Alert>
+              )}
+            </div>
+          </TabsContent>
+
+          <TabsContent value="manual" className="space-y-4">
+            <div className="py-4">
+              <div className="text-center mb-4">
+                <h3 className="font-medium mb-2">Manual Transcription</h3>
+                <p className="text-sm text-muted-foreground">
+                  Play your recording and type what you hear, or enter any voice memo content manually.
+                </p>
+              </div>
+
+              {audioUrl && (
+                <div className="flex items-center justify-center gap-4 mb-4">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={togglePlayback}
+                  >
+                    {isPlaying ? (
+                      <Pause className="w-4 h-4 mr-2" />
+                    ) : (
+                      <Play className="w-4 h-4 mr-2" />
+                    )}
+                    {isPlaying ? "Pause" : "Play"} Recording
+                  </Button>
+                  <Badge variant="outline">
+                    {formatDuration(duration)}
+                  </Badge>
+                </div>
+              )}
+
+              <Textarea
+                placeholder="Type your transcription here..."
+                value={manualTranscript}
+                onChange={(e) => setManualTranscript(e.target.value)}
+                rows={6}
+                className="mb-4"
+              />
+
+              <div className="flex justify-center">
+                <Button 
+                  onClick={handleSaveManualTranscription}
+                  disabled={!manualTranscript.trim()}
+                >
+                  Save Manual Transcription
+                </Button>
+              </div>
+            </div>
+          </TabsContent>
+        </Tabs>
       </CardContent>
     </Card>
   );
