@@ -70,9 +70,13 @@ export function VoiceMemoWidget() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [manualTranscript, setManualTranscript] = useState('');
 
-  // Handle recording controls
+  // Enhanced recording with simultaneous speech recognition
   const handleRecordingToggle = async () => {
     if (isRecording) {
+      // Stop both recording and speech recognition
+      if (isListening) {
+        stopListening();
+      }
       try {
         const blob = await stopRecording();
         if (blob) {
@@ -89,7 +93,12 @@ export function VoiceMemoWidget() {
         });
       }
     } else {
-      startRecording();
+      // Start both recording and speech recognition
+      resetTranscript(); // Clear any previous transcription
+      if (speechSupported) {
+        startListening(); // Start capturing speech for real-time transcription
+      }
+      startRecording(); // Start audio recording
     }
   };
 
@@ -147,14 +156,74 @@ export function VoiceMemoWidget() {
       
       const voiceMemo = await uploadResponse.json();
       
+      // Try to get browser-based transcription if available
+      let browserTranscription = '';
+      if (liveTranscript && liveTranscript.trim()) {
+        browserTranscription = liveTranscript.trim();
+      }
+      
       // Automatically process the uploaded voice memo for transcription
       const processResponse = await fetch(`/api/voice-memos/${voiceMemo.id}/process`, {
         method: 'POST',
       });
       
-      if (!processResponse.ok) {
-        // If processing fails, return the voice memo without transcription
-        console.warn('Failed to process voice memo, returning without transcription');
+      if (processResponse.ok) {
+        const result = await processResponse.json();
+        
+        // If OpenAI transcription failed but we have browser transcription, use it
+        if (result.voiceMemo.transcription === null && browserTranscription) {
+          // Update with browser transcription
+          const updateResponse = await fetch(`/api/voice-memos/${voiceMemo.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+              transcription: browserTranscription,
+              processed: true 
+            })
+          });
+          
+          if (updateResponse.ok) {
+            const updatedMemo = await updateResponse.json();
+            return {
+              voiceMemo: updatedMemo,
+              suggestions: [
+                {
+                  action: 'create_task',
+                  description: 'Convert this into a task'
+                },
+                {
+                  action: 'save_to_journal',
+                  description: 'Save to journal'
+                }
+              ]
+            };
+          }
+        }
+        
+        return result;
+      } else {
+        // If processing fails but we have browser transcription, use it
+        if (browserTranscription) {
+          return {
+            voiceMemo: {
+              ...voiceMemo,
+              transcription: browserTranscription,
+              processed: true
+            },
+            suggestions: [
+              {
+                action: 'create_task',
+                description: 'Convert this into a task'
+              },
+              {
+                action: 'save_to_journal',
+                description: 'Save to journal'
+              }
+            ]
+          };
+        }
+        
+        // Complete fallback
         return {
           voiceMemo,
           suggestions: [
@@ -165,8 +234,6 @@ export function VoiceMemoWidget() {
           ]
         };
       }
-      
-      return processResponse.json();
     },
     onSuccess: (data) => {
       setProcessingResults(data);
@@ -296,9 +363,10 @@ export function VoiceMemoWidget() {
   };
 
   return (
-    <Card className="w-full max-w-md mx-auto">
+    <Card className="w-full max-w-md mx-auto jarvis-hologram">
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg text-center">Voice Memo Assistant</CardTitle>
+        <CardTitle className="text-lg text-center jarvis-text">JARVIS Voice Interface</CardTitle>
+        <p className="text-xs text-center text-muted-foreground">Neural Network Audio Processing</p>
       </CardHeader>
       <CardContent className="space-y-4">
         <Tabs defaultValue="record" className="w-full">
@@ -315,8 +383,8 @@ export function VoiceMemoWidget() {
                   size="lg"
                   className={`w-20 h-20 rounded-full transition-all duration-300 ${
                     isRecording 
-                      ? 'bg-red-500 hover:bg-red-600 animate-pulse' 
-                      : 'bg-gradient-to-br from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700'
+                      ? 'bg-red-500 hover:bg-red-600 jarvis-recording' 
+                      : 'bg-gradient-to-br from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 jarvis-glow'
                   }`}
                   onClick={handleRecordingToggle}
                 >
@@ -338,12 +406,20 @@ export function VoiceMemoWidget() {
               
               <p className="text-sm text-muted-foreground mb-4">
                 {isRecording 
-                  ? "Recording... Tap to stop" 
+                  ? "Neural capture active... Tap to terminate" 
                   : audioBlob 
-                    ? "Recording ready. Upload to transcribe" 
-                    : "Tap to start recording your thoughts, tasks, or ideas"
+                    ? "Audio pattern ready. Initiate processing sequence" 
+                    : "Initialize audio interface to capture cognitive patterns"
                 }
               </p>
+              
+              {/* Show live transcription during recording */}
+              {isRecording && liveTranscript && (
+                <div className="bg-blue-950/20 border border-blue-500/30 rounded-lg p-3 mb-4 jarvis-hologram">
+                  <h4 className="text-xs font-medium text-blue-400 mb-2">LIVE NEURAL DECODE:</h4>
+                  <p className="text-sm text-blue-100">{liveTranscript}</p>
+                </div>
+              )}
               
               {recordingError && (
                 <Alert className="mb-4">
@@ -372,17 +448,17 @@ export function VoiceMemoWidget() {
                     <Button 
                       onClick={handleUpload}
                       disabled={isProcessing}
-                      className="bg-primary hover:bg-primary/90"
+                      className={`bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 ${isProcessing ? 'jarvis-processing' : 'jarvis-glow'}`}
                     >
                       {isProcessing ? (
                         <>
                           <div className="w-4 h-4 mr-2 animate-spin rounded-full border-2 border-background border-t-transparent" />
-                          Processing...
+                          Analyzing Neural Patterns...
                         </>
                       ) : (
                         <>
                           <Upload className="w-4 h-4 mr-2" />
-                          Upload & Transcribe
+                          Process Audio Matrix
                         </>
                       )}
                     </Button>
@@ -402,17 +478,17 @@ export function VoiceMemoWidget() {
               )}
               
               {processingResults && (
-                <div className="space-y-4 text-left">
-                  <div className="bg-muted rounded-lg p-4">
-                    <h4 className="text-sm font-medium mb-2">Transcription:</h4>
+                <div className="space-y-4 text-left jarvis-processing">
+                  <div className="bg-muted rounded-lg p-4 jarvis-hologram">
+                    <h4 className="text-sm font-medium mb-2 jarvis-text">Neural Pattern Analysis:</h4>
                     {processingResults.voiceMemo.transcription ? (
                       <p className="text-sm text-muted-foreground">
                         "{processingResults.voiceMemo.transcription}"
                       </p>
                     ) : (
                       <p className="text-sm text-muted-foreground italic">
-                        Transcription not available - audio saved successfully. 
-                        You can try processing it again later.
+                        Audio pattern captured successfully. Transcription processing pending.
+                        {liveTranscript && " Browser-based neural capture active."}
                       </p>
                     )}
                     {processingResults.voiceMemo.category && (

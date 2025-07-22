@@ -195,12 +195,154 @@
 
 /* Additional utility classes for ADHD-friendly design */
 @layer utilities {
+  /* Jarvis/Iron Man animations */
+  .jarvis-glow {
+    animation: jarvis-pulse 2s ease-in-out infinite;
+    box-shadow: 0 0 20px rgba(59, 130, 246, 0.5);
+  }
+  
+  .jarvis-border {
+    border: 2px solid transparent;
+    background: linear-gradient(45deg, #1e40af, #3b82f6, #60a5fa) border-box;
+    border-radius: 8px;
+    position: relative;
+  }
+  
+  .jarvis-border::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    padding: 2px;
+    background: linear-gradient(45deg, #3b82f6, #60a5fa, #93c5fd);
+    border-radius: inherit;
+    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+    mask-composite: xor;
+    animation: jarvis-border-flow 3s linear infinite;
+  }
+  
+  .jarvis-hologram {
+    background: linear-gradient(135deg, 
+      rgba(59, 130, 246, 0.1) 0%, 
+      rgba(147, 197, 253, 0.1) 50%, 
+      rgba(59, 130, 246, 0.1) 100%);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(59, 130, 246, 0.3);
+    position: relative;
+  }
+  
+  .jarvis-hologram::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(45deg, transparent 30%, rgba(255, 255, 255, 0.1) 50%, transparent 70%);
+    animation: jarvis-shimmer 3s ease-in-out infinite;
+  }
+  
+  .jarvis-text {
+    background: linear-gradient(45deg, #3b82f6, #60a5fa, #93c5fd);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: jarvis-text-glow 2s ease-in-out infinite alternate;
+  }
+  
+  .jarvis-recording {
+    animation: jarvis-record-pulse 1s ease-in-out infinite;
+    box-shadow: 
+      0 0 0 0 rgba(239, 68, 68, 0.7),
+      0 0 20px rgba(239, 68, 68, 0.3),
+      inset 0 0 20px rgba(239, 68, 68, 0.2);
+  }
+  
+  .jarvis-processing {
+    position: relative;
+    overflow: hidden;
+  }
+  
+  .jarvis-processing::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, #3b82f6, transparent);
+    animation: jarvis-loading 1.5s ease-in-out infinite;
+  }
   .text-balance {
     text-wrap: balance;
   }
 
   .text-pretty {
     text-wrap: pretty;
+  }
+}
+
+@keyframes jarvis-pulse {
+  0%, 100% {
+    box-shadow: 0 0 20px rgba(59, 130, 246, 0.3);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 30px rgba(59, 130, 246, 0.6);
+    transform: scale(1.02);
+  }
+}
+
+@keyframes jarvis-border-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+@keyframes jarvis-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes jarvis-text-glow {
+  0% {
+    text-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+  }
+  100% {
+    text-shadow: 0 0 20px rgba(59, 130, 246, 0.8);
+  }
+}
+
+@keyframes jarvis-record-pulse {
+  0% {
+    transform: scale(1);
+    box-shadow: 
+      0 0 0 0 rgba(239, 68, 68, 0.7),
+      0 0 20px rgba(239, 68, 68, 0.3);
+  }
+  70% {
+    transform: scale(1.1);
+    box-shadow: 
+      0 0 0 20px rgba(239, 68, 68, 0),
+      0 0 30px rgba(239, 68, 68, 0.5);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 
+      0 0 0 0 rgba(239, 68, 68, 0),
+      0 0 20px rgba(239, 68, 68, 0.3);
+  }
+}
+
+@keyframes jarvis-loading {
+  0% {
+    left: -100%;
+  }
+  100% {
+    left: 100%;
   }
 
   /* Focus-friendly text sizing */
@@ -210,7 +352,7 @@
 
   /* High visibility borders */
   .border-focus {
-    @apply border-2 border-primary/50;
+    @apply border-2 border-primary border-opacity-50;
   }
 
   /* Gentle animations */

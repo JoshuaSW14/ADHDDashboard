@@ -81,6 +81,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.patch("/api/voice-memos/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const updates = req.body;
+      
+      const updated = await storage.updateVoiceMemo(id, updates);
+      
+      if (!updated) {
+        return res.status(404).json({ error: "Voice memo not found" });
+      }
+      
+      res.json(updated);
+    } catch (error) {
+      console.error("Error updating voice memo:", error);
+      res.status(500).json({ error: "Failed to update voice memo" });
+    }
+  });
+
   app.post("/api/voice-memos/:id/process", async (req, res) => {
     try {
       const id = parseInt(req.params.id);
@@ -96,6 +114,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Transcribe audio
       const { text } = await transcribeAudio(voiceMemo.audioPath);
+      
+      // If OpenAI transcription failed (returned null), we'll wait for browser transcription
+      if (text === null) {
+        return res.json({
+          voiceMemo: {
+            ...voiceMemo,
+            transcription: null,
+            processed: false
+          },
+          suggestions: [
+            {
+              action: 'use_browser_transcription',
+              description: 'Using browser-based transcription fallback'
+            }
+          ]
+        });
+      }
       
       // Categorize transcription
       const { category, suggestions } = await categorizeTranscription(text);

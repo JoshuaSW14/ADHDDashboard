@@ -31,11 +31,11 @@ export async function transcribeAudio(audioFilePath: string): Promise<{ text: st
   } catch (error: any) {
     console.error("Error transcribing audio:", error);
     
-    // Handle quota exceeded - return fallback instead of throwing
+    // Handle quota exceeded - return null to indicate we should use browser transcription
     if (error?.code === 'insufficient_quota' || error?.status === 429) {
-      console.log("OpenAI quota exceeded, using fallback transcription");
+      console.log("OpenAI quota exceeded, will use browser-based transcription fallback");
       return {
-        text: "Audio transcription temporarily unavailable due to API quota limits. Please try again later."
+        text: null // Signal that we need browser-based transcription
       };
     }
     
