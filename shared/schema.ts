@@ -141,6 +141,72 @@ export type InsertAiInsight = z.infer<typeof insertAiInsightSchema>;
 export type Setting = typeof settings.$inferSelect;
 export type InsertSetting = z.infer<typeof insertSettingSchema>;
 
+// Projects Table
+export const projects = pgTable("projects", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  description: text("description"),
+  status: text("status").notNull().default('planning'), // 'planning', 'active', 'completed', 'on-hold'
+  priority: text("priority").notNull().default('medium'), // 'low', 'medium', 'high'
+  category: text("category"),
+  progress: integer("progress").default(0),
+  dueDate: timestamp("due_date"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertProjectSchema = createInsertSchema(projects).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type Project = typeof projects.$inferSelect;
+export type InsertProject = z.infer<typeof insertProjectSchema>;
+
+// Project Tasks Table (separate from main tasks for better organization)
+export const projectTasks = pgTable("project_tasks", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  completed: boolean("completed").default(false),
+  projectId: integer("project_id").references(() => projects.id, { onDelete: 'cascade' }),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  completedAt: timestamp("completed_at"),
+});
+
+export const insertProjectTaskSchema = createInsertSchema(projectTasks).omit({
+  id: true,
+  createdAt: true,
+  completedAt: true,
+});
+
+export type ProjectTask = typeof projectTasks.$inferSelect;
+export type InsertProjectTask = z.infer<typeof insertProjectTaskSchema>;
+
+// Calendar Events Table
+export const calendarEvents = pgTable("calendar_events", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  description: text("description"),
+  date: text("date").notNull(), // Store as ISO date string
+  time: text("time"), // Store as time string (HH:MM)
+  type: text("type").notNull().default('task'), // 'task', 'appointment', 'reminder', 'meeting', 'personal'
+  priority: text("priority").notNull().default('medium'), // 'low', 'medium', 'high'
+  completed: boolean("completed").default(false),
+  location: text("location"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertCalendarEventSchema = createInsertSchema(calendarEvents).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type CalendarEvent = typeof calendarEvents.$inferSelect;
+export type InsertCalendarEvent = z.infer<typeof insertCalendarEventSchema>;
+
 // Define relations between tables
 export const voiceMemoRelations = relations(voiceMemos, ({ many }) => ({
   journalEntries: many(journalEntries),
@@ -161,5 +227,16 @@ export const pomodoroSessionRelations = relations(pomodoroSessions, ({ one }) =>
   task: one(tasks, {
     fields: [pomodoroSessions.id],
     references: [tasks.id],
+  }),
+}));
+
+export const projectRelations = relations(projects, ({ many }) => ({
+  tasks: many(projectTasks),
+}));
+
+export const projectTaskRelations = relations(projectTasks, ({ one }) => ({
+  project: one(projects, {
+    fields: [projectTasks.projectId],
+    references: [projects.id],
   }),
 }));

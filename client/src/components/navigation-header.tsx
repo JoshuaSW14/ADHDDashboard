@@ -22,6 +22,9 @@ export function NavigationHeader() {
     { href: "/", label: "Dashboard", active: location === "/" },
     { href: "/tasks", label: "Tasks", active: location === "/tasks" },
     { href: "/journal", label: "Journal", active: location === "/journal" },
+    { href: "/voice-memos", label: "Voice Memos", active: location === "/voice-memos" },
+    { href: "/projects", label: "Projects", active: location === "/projects" },
+    { href: "/calendar", label: "Calendar", active: location === "/calendar" },
     { href: "/insights", label: "Insights", active: location === "/insights" },
   ];
 
