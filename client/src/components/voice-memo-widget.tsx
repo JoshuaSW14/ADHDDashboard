@@ -129,42 +129,54 @@ export function VoiceMemoWidget() {
     mutationFn: async (audioBlob: Blob) => {
       setIsProcessing(true);
       
+      // Upload audio file
       const formData = new FormData();
       const audioFile = new File([audioBlob], 'voice-memo.webm', {
         type: 'audio/webm'
       });
       formData.append('audio', audioFile);
       
-      const response = await fetch('/api/voice-memos', {
+      const uploadResponse = await fetch('/api/voice-memos', {
         method: 'POST',
         body: formData,
       });
       
-      if (!response.ok) {
+      if (!uploadResponse.ok) {
         throw new Error('Failed to upload voice memo');
       }
       
-      return response.json();
+      const voiceMemo = await uploadResponse.json();
+      
+      // Automatically process the uploaded voice memo for transcription
+      const processResponse = await fetch(`/api/voice-memos/${voiceMemo.id}/process`, {
+        method: 'POST',
+      });
+      
+      if (!processResponse.ok) {
+        // If processing fails, return the voice memo without transcription
+        console.warn('Failed to process voice memo, returning without transcription');
+        return {
+          voiceMemo,
+          suggestions: [
+            {
+              action: 'retry_transcription',
+              description: 'Transcription failed - try again later'
+            }
+          ]
+        };
+      }
+      
+      return processResponse.json();
     },
     onSuccess: (data) => {
-      setProcessingResults({
-        voiceMemo: data,
-        suggestions: [
-          {
-            action: 'save_to_journal',
-            description: 'Save this transcription to your journal'
-          },
-          {
-            action: 'create_task',
-            description: 'Convert this into a task'
-          }
-        ]
-      });
+      setProcessingResults(data);
       queryClient.invalidateQueries({ queryKey: ['/api/voice-memos'] });
       setIsProcessing(false);
       toast({
         title: "Voice memo processed",
-        description: "Your audio has been transcribed and saved.",
+        description: data.voiceMemo.transcription 
+          ? "Your audio has been transcribed and saved."
+          : "Voice memo saved (transcription unavailable).",
       });
     },
     onError: (error) => {
@@ -393,9 +405,16 @@ export function VoiceMemoWidget() {
                 <div className="space-y-4 text-left">
                   <div className="bg-muted rounded-lg p-4">
                     <h4 className="text-sm font-medium mb-2">Transcription:</h4>
-                    <p className="text-sm text-muted-foreground">
-                      "{processingResults.voiceMemo.transcription}"
-                    </p>
+                    {processingResults.voiceMemo.transcription ? (
+                      <p className="text-sm text-muted-foreground">
+                        "{processingResults.voiceMemo.transcription}"
+                      </p>
+                    ) : (
+                      <p className="text-sm text-muted-foreground italic">
+                        Transcription not available - audio saved successfully. 
+                        You can try processing it again later.
+                      </p>
+                    )}
                     {processingResults.voiceMemo.category && (
                       <div className="mt-2">
                         <Badge className={getCategoryColor(processingResults.voiceMemo.category)}>
