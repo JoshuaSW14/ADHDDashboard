@@ -114,6 +114,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Add route for live transcription
+  app.post("/api/voice-memos/live-transcription", async (req, res) => {
+    try {
+      const { transcription, category = 'general' } = req.body;
+      
+      if (!transcription || typeof transcription !== 'string') {
+        return res.status(400).json({ error: "Transcription text is required" });
+      }
+
+      // Create voice memo without audio file
+      const voiceMemo = await storage.createVoiceMemo({
+        audioPath: null, // No audio file for live transcription
+        transcription,
+        category,
+        processed: true,
+        duration: 0, // No audio duration
+      });
+
+      res.json(voiceMemo);
+    } catch (error) {
+      console.error("Error saving live transcription:", error);
+      res.status(500).json({ error: "Failed to save live transcription" });
+    }
+  });
+
   app.get("/api/voice-memos", async (req, res) => {
     try {
       const voiceMemos = await storage.getVoiceMemos();
