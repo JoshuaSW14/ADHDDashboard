@@ -6,7 +6,9 @@ FocusNest is a full-stack web application designed as an ADHD-friendly productiv
 
 ## Recent Changes (January 2025)
 - **Added PostgreSQL Database**: Migrated from in-memory storage to persistent PostgreSQL database with Drizzle ORM
-- **Enhanced Voice Memo System**: Added fallback transcription when OpenAI API quota is exceeded
+- **Fixed Voice Memo Upload**: Resolved FormData upload issues and audio format validation for proper voice memo functionality
+- **Enhanced Audio Recording**: Added fallback audio format support for cross-browser compatibility
+- **Updated User Name**: Changed from Alex to Josh throughout the application
 - **Improved Meditation Widget**: Added visual breathing exercise with animated circle guide and real-time phase indicators
 - **Working Lo-Fi Music**: Implemented audio context-based ambient sound generation for focus sessions
 - **Real Analytics Data**: Connected weekly progress charts to actual task completion and focus time data
