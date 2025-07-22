@@ -6,7 +6,7 @@ import { z } from "zod";
 // Voice Memos
 export const voiceMemos = pgTable("voice_memos", {
   id: serial("id").primaryKey(),
-  audioPath: text("audio_path").notNull(),
+  audioPath: text("audio_path"), // nullable for live transcriptions
   transcription: text("transcription"),
   category: text("category"), // "task", "idea", "update", "thought"
   createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -188,8 +188,11 @@ export const calendarEvents = pgTable("calendar_events", {
   id: serial("id").primaryKey(),
   title: text("title").notNull(),
   description: text("description"),
-  date: text("date").notNull(), // Store as ISO date string
+  date: text("date").notNull(), // Store as ISO date string (start date)
+  endDate: text("end_date"), // Optional end date for multi-day events
   time: text("time"), // Store as time string (HH:MM)
+  endTime: text("end_time"), // Optional end time
+  allDay: boolean("all_day").default(false), // All day event flag
   type: text("type").notNull().default('task'), // 'task', 'appointment', 'reminder', 'meeting', 'personal'
   priority: text("priority").notNull().default('medium'), // 'low', 'medium', 'high'
   completed: boolean("completed").default(false),

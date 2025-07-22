@@ -26,7 +26,10 @@ interface CalendarEvent {
   title: string;
   description?: string;
   date: string;
+  endDate?: string;
   time?: string;
+  endTime?: string;
+  allDay?: boolean;
   type: 'task' | 'appointment' | 'reminder' | 'meeting' | 'personal';
   priority: 'low' | 'medium' | 'high';
   completed?: boolean;
@@ -44,7 +47,10 @@ export default function CalendarPage() {
     title: '',
     description: '',
     date: '',
+    endDate: '',
     time: '',
+    endTime: '',
+    allDay: false,
     type: 'task' as const,
     priority: 'medium' as const,
     location: ''
@@ -73,7 +79,10 @@ export default function CalendarPage() {
         title: '',
         description: '',
         date: '',
+        endDate: '',
         time: '',
+        endTime: '',
+        allDay: false,
         type: 'task',
         priority: 'medium',
         location: ''

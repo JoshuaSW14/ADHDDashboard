@@ -1,196 +1,299 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Play, Pause, Volume2, Heart } from 'lucide-react';
+import { Play, Pause, Square, Headphones, Volume2, VolumeX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Progress } from '@/components/ui/progress';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Slider } from '@/components/ui/slider';
 import { apiRequest } from '@/lib/queryClient';
 import { useToast } from '@/hooks/use-toast';
 
 interface MeditationSession {
-  type: 'breathing' | 'lofi' | 'guided';
+  type: string;
   duration: number;
   completed: boolean;
 }
 
-/**
- * Meditation and focus mode widget with guided sessions and ambient audio
- */
+interface LoFiAudioManager {
+  audioContext: AudioContext | null;
+  oscillators: OscillatorNode[];
+  gainNodes: GainNode[];
+  isPlaying: boolean;
+}
+
 export function MeditationWidget() {
-  const [activeSession, setActiveSession] = useState<string | null>(null);
-  const [sessionDuration, setSessionDuration] = useState(0);
-  const [isPlaying, setIsPlaying] = useState(false);
+  const [selectedType, setSelectedType] = useState('breathing');
+  const [isActive, setIsActive] = useState(false);
+  const [timeRemaining, setTimeRemaining] = useState(300); // 5 minutes default
   const [breathingPhase, setBreathingPhase] = useState<'inhale' | 'hold' | 'exhale' | 'pause'>('inhale');
   const [breathingProgress, setBreathingProgress] = useState(0);
-  const [breathingCycle, setBreathingCycle] = useState(0);
-  const audioRef = useRef<HTMLAudioElement>(null);
-
+  const [isLoFiPlaying, setIsLoFiPlaying] = useState(false);
+  const [volume, setVolume] = useState([50]);
+  
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const breathingTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const loFiManagerRef = useRef<LoFiAudioManager>({
+    audioContext: null,
+    oscillators: [],
+    gainNodes: [],
+    isPlaying: false
+  });
+  
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  const durations = [
+    { label: '3 minutes', value: 180 },
+    { label: '5 minutes', value: 300 },
+    { label: '10 minutes', value: 600 },
+    { label: '15 minutes', value: 900 },
+    { label: '20 minutes', value: 1200 },
+  ];
+
+  const meditationTypes = [
+    { label: 'Breathing Exercise', value: 'breathing' },
+    { label: 'Body Scan', value: 'body-scan' },
+    { label: 'Mindfulness', value: 'mindfulness' },
+    { label: 'Focus Session', value: 'focus' },
+  ];
+
   // Create meditation session mutation
   const createSessionMutation = useMutation({
-    mutationFn: async (sessionData: {
-      type: 'breathing' | 'lofi' | 'guided';
-      duration: number;
-      completed: boolean;
-    }) => {
-      const response = await apiRequest('POST', '/api/meditation-sessions', sessionData);
+    mutationFn: async (session: MeditationSession) => {
+      const response = await apiRequest('POST', '/api/meditation-sessions', session);
       return response.json();
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/analytics'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/analytics/weekly'] });
       toast({
-        title: "Meditation session recorded",
-        description: "Your mindfulness practice has been logged.",
-      });
-    },
-    onError: (error) => {
-      toast({
-        variant: "destructive",
-        title: "Failed to record session",
-        description: error.message,
+        title: "Session completed",
+        description: "Great job on completing your meditation session!",
       });
     },
   });
 
-  // Breathing exercise timer effect
-  useEffect(() => {
-    let interval: NodeJS.Timeout | null = null;
-    
-    if (activeSession === 'breathing' && isPlaying) {
-      interval = setInterval(() => {
-        setSessionDuration(prev => prev + 1);
-        
-        // Breathing cycle: 4s inhale, 7s hold, 8s exhale, 2s pause
-        const cycleDuration = 21; // seconds
-        const currentPosition = sessionDuration % cycleDuration;
-        
-        if (currentPosition < 4) {
-          setBreathingPhase('inhale');
-          setBreathingProgress((currentPosition / 4) * 100);
-        } else if (currentPosition < 11) {
-          setBreathingPhase('hold');
-          setBreathingProgress(100);
-        } else if (currentPosition < 19) {
-          setBreathingPhase('exhale');
-          setBreathingProgress(100 - ((currentPosition - 11) / 8) * 100);
-        } else {
-          setBreathingPhase('pause');
-          setBreathingProgress(0);
-          if (currentPosition === cycleDuration - 1) {
-            setBreathingCycle(prev => prev + 1);
-          }
-        }
-      }, 1000);
-    }
-    
-    return () => {
-      if (interval) clearInterval(interval);
-    };
-  }, [activeSession, isPlaying, sessionDuration]);
+  // Initialize lo-fi audio manager
+  const initializeLoFiAudio = () => {
+    if (loFiManagerRef.current.audioContext) return;
 
-  const startBreathingExercise = () => {
-    if (activeSession === 'breathing') {
-      // Stop current session
-      setActiveSession(null);
-      setIsPlaying(false);
-      setBreathingProgress(0);
-      setBreathingPhase('inhale');
-      setBreathingCycle(0);
-      
-      // Record completed session
-      createSessionMutation.mutate({
-        type: 'breathing',
-        duration: Math.floor(sessionDuration / 60), // Convert to minutes
-        completed: true,
-      });
-      
-      setSessionDuration(0);
+    try {
+      const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+      loFiManagerRef.current.audioContext = audioContext;
+    } catch (error) {
+      console.error('Failed to initialize audio context:', error);
       toast({
-        title: "Breathing exercise complete",
-        description: "Great job on your mindfulness practice!",
+        title: "Audio unavailable",
+        description: "Lo-fi music is not supported in your browser",
+        variant: "destructive",
       });
-    } else {
-      // Start breathing exercise
-      setActiveSession('breathing');
-      setIsPlaying(true);
-      setSessionDuration(0);
-      setBreathingProgress(0);
-      setBreathingPhase('inhale');
-      setBreathingCycle(0);
-      
-      toast({
-        title: "Breathing exercise started",
-        description: "Follow the gentle rhythm. Focus on your breath.",
-      });
-      
-      // Simple timer for session duration tracking
-      const interval = setInterval(() => {
-        setSessionDuration(prev => {
-          const newDuration = prev + 1;
-          if (newDuration >= 180) { // 3 minutes
-            clearInterval(interval);
-            setActiveSession(null);
-            setIsPlaying(false);
-            
-            createSessionMutation.mutate({
-              type: 'breathing',
-              duration: 3,
-              completed: true,
-            });
-            
-            toast({
-              title: "Breathing exercise complete! 🧘‍♀️",
-              description: "You've completed a 3-minute mindfulness session.",
-            });
-            
-            return 0;
-          }
-          return newDuration;
-        });
-      }, 1000);
     }
   };
 
-  const startLoFiMusic = () => {
-    if (activeSession === 'lofi') {
-      setActiveSession(null);
-      setIsPlaying(false);
-      if (audioRef.current) {
-        audioRef.current.pause();
-      }
-      toast({
-        title: "Focus music stopped",
-        description: "Hope the ambient sounds helped your concentration!",
-      });
-    } else {
-      setActiveSession('lofi');
-      setIsPlaying(true);
-      // Play a continuous loop of generated ambient sounds
-      if (audioRef.current) {
-        // Using a data URL for a simple tone generator
-        const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
-        const oscillator = audioContext.createOscillator();
-        const gainNode = audioContext.createGain();
+  // Create lo-fi ambient sounds
+  const startLoFiAudio = () => {
+    const manager = loFiManagerRef.current;
+    if (!manager.audioContext || manager.isPlaying) return;
+
+    try {
+      // Create multiple oscillators for layered ambient sound
+      const frequencies = [55, 82.41, 110, 146.83]; // Bass notes in Am scale
+      
+      manager.oscillators = [];
+      manager.gainNodes = [];
+
+      frequencies.forEach((freq, index) => {
+        const oscillator = manager.audioContext!.createOscillator();
+        const gainNode = manager.audioContext!.createGain();
+        const filterNode = manager.audioContext!.createBiquadFilter();
+
+        oscillator.type = index % 2 === 0 ? 'sine' : 'triangle';
+        oscillator.frequency.setValueAtTime(freq, manager.audioContext!.currentTime);
         
-        oscillator.connect(gainNode);
-        gainNode.connect(audioContext.destination);
-        
-        oscillator.frequency.setValueAtTime(220, audioContext.currentTime); // A3 note
-        gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
-        
+        // Add slight detuning for warmth
+        oscillator.detune.setValueAtTime(Math.random() * 10 - 5, manager.audioContext!.currentTime);
+
+        filterNode.type = 'lowpass';
+        filterNode.frequency.setValueAtTime(800, manager.audioContext!.currentTime);
+        filterNode.Q.setValueAtTime(0.5, manager.audioContext!.currentTime);
+
+        // Very low volume for ambient background
+        const baseVolume = (volume[0] / 100) * 0.05; // Max 5% volume
+        gainNode.gain.setValueAtTime(baseVolume * (1 - index * 0.2), manager.audioContext!.currentTime);
+
+        oscillator.connect(filterNode);
+        filterNode.connect(gainNode);
+        gainNode.connect(manager.audioContext!.destination);
+
         oscillator.start();
-        
-        // Store reference for cleanup
-        (audioRef.current as any).lofiOscillator = oscillator;
-        (audioRef.current as any).lofiAudioContext = audioContext;
-      }
+        manager.oscillators.push(oscillator);
+        manager.gainNodes.push(gainNode);
+      });
+
+      manager.isPlaying = true;
+      setIsLoFiPlaying(true);
+    } catch (error) {
+      console.error('Failed to start lo-fi audio:', error);
       toast({
-        title: "Lo-Fi music started",
-        description: "Enjoy the calming background sounds for better focus.",
+        title: "Audio error",
+        description: "Failed to start lo-fi music",
+        variant: "destructive",
       });
     }
+  };
+
+  // Stop lo-fi audio with proper cleanup
+  const stopLoFiAudio = () => {
+    const manager = loFiManagerRef.current;
+    if (!manager.isPlaying) return;
+
+    try {
+      // Fade out gracefully
+      manager.gainNodes.forEach((gainNode, index) => {
+        gainNode.gain.exponentialRampToValueAtTime(
+          0.001, 
+          manager.audioContext!.currentTime + 0.5
+        );
+      });
+
+      // Stop and disconnect after fade
+      setTimeout(() => {
+        manager.oscillators.forEach(osc => {
+          try {
+            osc.stop();
+            osc.disconnect();
+          } catch (e) {
+            // Oscillator may already be stopped
+          }
+        });
+        
+        manager.gainNodes.forEach(gain => {
+          try {
+            gain.disconnect();
+          } catch (e) {
+            // May already be disconnected
+          }
+        });
+
+        manager.oscillators = [];
+        manager.gainNodes = [];
+        manager.isPlaying = false;
+        setIsLoFiPlaying(false);
+      }, 500);
+    } catch (error) {
+      console.error('Error stopping lo-fi audio:', error);
+      // Force cleanup
+      manager.oscillators = [];
+      manager.gainNodes = [];
+      manager.isPlaying = false;
+      setIsLoFiPlaying(false);
+    }
+  };
+
+  // Update volume
+  useEffect(() => {
+    const manager = loFiManagerRef.current;
+    if (manager.isPlaying && manager.gainNodes.length > 0) {
+      const baseVolume = (volume[0] / 100) * 0.05;
+      manager.gainNodes.forEach((gainNode, index) => {
+        gainNode.gain.setValueAtTime(
+          baseVolume * (1 - index * 0.2), 
+          manager.audioContext!.currentTime
+        );
+      });
+    }
+  }, [volume]);
+
+  // Breathing exercise timing
+  const breathingCycle = {
+    inhale: 4000,
+    hold: 2000,
+    exhale: 6000,
+    pause: 1000
+  };
+
+  const startBreathingTimer = () => {
+    const phases: Array<keyof typeof breathingCycle> = ['inhale', 'hold', 'exhale', 'pause'];
+    let currentPhaseIndex = 0;
+    let phaseStartTime = Date.now();
+
+    const updateBreathing = () => {
+      const currentPhase = phases[currentPhaseIndex];
+      const phaseDuration = breathingCycle[currentPhase];
+      const elapsed = Date.now() - phaseStartTime;
+      const progress = Math.min(elapsed / phaseDuration, 1);
+
+      setBreathingPhase(currentPhase);
+      setBreathingProgress(progress);
+
+      if (progress >= 1) {
+        currentPhaseIndex = (currentPhaseIndex + 1) % phases.length;
+        phaseStartTime = Date.now();
+      }
+
+      if (isActive) {
+        breathingTimerRef.current = setTimeout(updateBreathing, 50);
+      }
+    };
+
+    updateBreathing();
+  };
+
+  const startMeditation = () => {
+    setIsActive(true);
+    
+    // Start countdown timer
+    timerRef.current = setInterval(() => {
+      setTimeRemaining((prev) => {
+        if (prev <= 1) {
+          stopMeditation(true);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    // Start breathing timer if breathing exercise
+    if (selectedType === 'breathing') {
+      startBreathingTimer();
+    }
+
+    toast({
+      title: "Session started",
+      description: `${timeRemaining / 60} minute ${meditationTypes.find(t => t.value === selectedType)?.label} session begun`,
+    });
+  };
+
+  const stopMeditation = (completed = false) => {
+    setIsActive(false);
+    
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+
+    if (breathingTimerRef.current) {
+      clearTimeout(breathingTimerRef.current);
+      breathingTimerRef.current = null;
+    }
+
+    // Stop lo-fi music when meditation ends
+    if (isLoFiPlaying) {
+      stopLoFiAudio();
+    }
+
+    if (completed) {
+      // Log meditation session
+      const originalDuration = durations.find(d => d.value === timeRemaining + (Date.now() - (timerRef.current ? Date.now() : Date.now())))?.value || 300;
+      createSessionMutation.mutate({
+        type: selectedType,
+        duration: Math.floor(originalDuration / 60),
+        completed: true,
+      });
+    }
+
+    // Reset state
+    setBreathingPhase('inhale');
+    setBreathingProgress(0);
   };
 
   const formatTime = (seconds: number) => {
@@ -199,145 +302,175 @@ export function MeditationWidget() {
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
+  const getBreathingInstruction = () => {
+    switch (breathingPhase) {
+      case 'inhale': return 'Breathe In...';
+      case 'hold': return 'Hold...';
+      case 'exhale': return 'Breathe Out...';
+      case 'pause': return 'Pause...';
+      default: return 'Focus...';
+    }
+  };
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      stopLoFiAudio();
+      if (timerRef.current) clearInterval(timerRef.current);
+      if (breathingTimerRef.current) clearTimeout(breathingTimerRef.current);
+    };
+  }, []);
+
   return (
-    <Card>
+    <Card className="w-full h-fit">
       <CardHeader>
-        <CardTitle>Focus Mode</CardTitle>
+        <CardTitle className="flex items-center gap-2">
+          <Headphones className="h-5 w-5" />
+          Meditation & Focus
+        </CardTitle>
       </CardHeader>
-      <CardContent>
-        <div className="text-center">
-          {/* Meditation background image */}
-          <div className="relative w-full h-32 mb-4 rounded-lg overflow-hidden">
-            <img 
-              src="https://images.unsplash.com/photo-1545389336-cf090694435e?ixlib=rb-4.0.3&ixid=MnwxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8&auto=format&fit=crop&w=800&h=400" 
-              alt="Peaceful zen garden for meditation" 
-              className="w-full h-full object-cover"
-            />
-            <div className="absolute inset-0 bg-black/20 flex items-center justify-center">
-              <Button
-                variant="secondary"
-                size="icon"
-                className="w-12 h-12 bg-white/90 hover:bg-white rounded-full shadow-lg"
-                onClick={() => {
-                  // This would start a guided meditation session
-                  toast({
-                    title: "Guided meditation",
-                    description: "Feature coming soon! Try the breathing exercise below.",
-                  });
-                }}
-              >
-                <Play className="w-6 h-6 text-gray-700" />
-              </Button>
-            </div>
-          </div>
-          
-          <div className="space-y-3">
-            {/* Breathing Exercise */}
+      <CardContent className="space-y-4">
+        {!isActive ? (
+          <>
             <div className="space-y-3">
-              <Button
-                className={`w-full py-3 transition-all ${
-                  activeSession === 'breathing'
-                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                    : 'bg-emerald-100 dark:bg-emerald-900/20 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-200 dark:hover:bg-emerald-900/30'
-                }`}
-                onClick={startBreathingExercise}
-              >
-                <div className="flex items-center justify-center space-x-2">
-                  {activeSession === 'breathing' ? (
-                    <>
-                      <div className="w-2 h-2 bg-white rounded-full animate-pulse" />
-                      <span className="font-medium">
-                        Breathing... {formatTime(sessionDuration)}
-                      </span>
-                      <Pause className="w-4 h-4" />
-                    </>
-                  ) : (
-                    <>
-                      <Heart className="w-4 h-4" />
-                      <span className="font-medium">3-Minute Breathing</span>
-                    </>
-                  )}
+              <div>
+                <label className="text-sm font-medium">Session Type</label>
+                <Select value={selectedType} onValueChange={setSelectedType}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {meditationTypes.map(type => (
+                      <SelectItem key={type.value} value={type.value}>
+                        {type.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div>
+                <label className="text-sm font-medium">Duration</label>
+                <Select value={timeRemaining.toString()} onValueChange={(value) => setTimeRemaining(parseInt(value))}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {durations.map(duration => (
+                      <SelectItem key={duration.value} value={duration.value.toString()}>
+                        {duration.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-sm font-medium">Lo-Fi Focus Music</label>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      if (!isLoFiPlaying) {
+                        initializeLoFiAudio();
+                        startLoFiAudio();
+                      } else {
+                        stopLoFiAudio();
+                      }
+                    }}
+                  >
+                    {isLoFiPlaying ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+                  </Button>
                 </div>
-              </Button>
+                
+                {isLoFiPlaying && (
+                  <div className="space-y-1">
+                    <label className="text-xs text-muted-foreground">Volume</label>
+                    <Slider
+                      value={volume}
+                      onValueChange={setVolume}
+                      max={100}
+                      step={1}
+                      className="w-full"
+                    />
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <Button onClick={startMeditation} className="w-full">
+              <Play className="mr-2 h-4 w-4" />
+              Start Session
+            </Button>
+          </>
+        ) : (
+          <>
+            <div className="text-center space-y-4">
+              <div className="text-3xl font-mono font-bold">
+                {formatTime(timeRemaining)}
+              </div>
               
-              {/* Breathing Visual Guide */}
-              {activeSession === 'breathing' && (
-                <div className="bg-emerald-50 dark:bg-emerald-900/10 p-4 rounded-lg space-y-3">
-                  <div className="text-center">
-                    <div className="text-sm font-medium text-emerald-700 dark:text-emerald-300 mb-2">
-                      {breathingPhase === 'inhale' && 'Breathe In...'}
-                      {breathingPhase === 'hold' && 'Hold...'}
-                      {breathingPhase === 'exhale' && 'Breathe Out...'}
-                      {breathingPhase === 'pause' && 'Rest...'}
-                    </div>
-                    
-                    {/* Breathing Circle */}
-                    <div className="flex items-center justify-center mb-3">
-                      <div 
-                        className={`w-16 h-16 rounded-full border-4 border-emerald-500 transition-all duration-1000 ${
-                          breathingPhase === 'inhale' ? 'scale-125' :
-                          breathingPhase === 'hold' ? 'scale-125' :
-                          breathingPhase === 'exhale' ? 'scale-75' : 'scale-100'
-                        }`}
-                        style={{
-                          background: `conic-gradient(from 0deg, rgba(34, 197, 94, 0.3) ${breathingProgress}%, transparent ${breathingProgress}%)`
-                        }}
-                      >
-                        <div className="w-full h-full rounded-full bg-emerald-200 dark:bg-emerald-800 flex items-center justify-center">
-                          <div className="w-4 h-4 bg-emerald-600 rounded-full animate-pulse" />
-                        </div>
-                      </div>
-                    </div>
-                    
-                    <div className="text-xs text-emerald-600 dark:text-emerald-400">
-                      Cycle {breathingCycle + 1} • {formatTime(sessionDuration)} / 3:00
-                    </div>
+              {selectedType === 'breathing' && (
+                <div className="space-y-3">
+                  <div className="text-lg font-medium">
+                    {getBreathingInstruction()}
                   </div>
                   
-                  <Progress value={(sessionDuration / 180) * 100} className="h-2" />
+                  <div className="flex justify-center">
+                    <div 
+                      className="w-24 h-24 rounded-full border-4 border-primary transition-all duration-100"
+                      style={{
+                        transform: `scale(${0.8 + (breathingProgress * 0.4)})`,
+                        opacity: 0.7 + (breathingProgress * 0.3)
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+              
+              {selectedType !== 'breathing' && (
+                <div className="text-muted-foreground">
+                  Focus on your {selectedType === 'focus' ? 'breath and let go of distractions' : selectedType.replace('-', ' ')}
                 </div>
               )}
             </div>
-            
-            {/* Lo-Fi Music */}
-            <Button
-              className={`w-full py-3 transition-all ${
-                activeSession === 'lofi'
-                  ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                  : 'bg-blue-100 dark:bg-blue-900/20 text-blue-800 dark:text-blue-200 hover:bg-blue-200 dark:hover:bg-blue-900/30'
-              }`}
-              onClick={startLoFiMusic}
-            >
-              <div className="flex items-center justify-center space-x-2">
-                {activeSession === 'lofi' ? (
-                  <>
-                    <div className="flex space-x-1">
-                      <div className="w-1 h-3 bg-white rounded-full animate-pulse" style={{ animationDelay: '0s' }} />
-                      <div className="w-1 h-4 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.2s' }} />
-                      <div className="w-1 h-2 bg-white rounded-full animate-pulse" style={{ animationDelay: '0.4s' }} />
-                    </div>
-                    <span className="font-medium">Playing Lo-Fi...</span>
-                    <Pause className="w-4 h-4" />
-                  </>
-                ) : (
-                  <>
-                    <Volume2 className="w-4 h-4" />
-                    <span className="font-medium">Lo-Fi Focus Music</span>
-                  </>
-                )}
+
+            <div className="flex gap-2">
+              <Button onClick={() => stopMeditation(false)} variant="outline" className="flex-1">
+                <Square className="mr-2 h-4 w-4" />
+                Stop
+              </Button>
+              <Button 
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  if (!isLoFiPlaying) {
+                    initializeLoFiAudio();
+                    startLoFiAudio();
+                  } else {
+                    stopLoFiAudio();
+                  }
+                }}
+              >
+                {isLoFiPlaying ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+              </Button>
+            </div>
+
+            {isLoFiPlaying && (
+              <div className="space-y-1">
+                <label className="text-xs text-muted-foreground">Music Volume</label>
+                <Slider
+                  value={volume}
+                  onValueChange={setVolume}
+                  max={100}
+                  step={1}
+                  className="w-full"
+                />
               </div>
-            </Button>
-          </div>
-          
-          <div className="mt-4 pt-4 border-t border-border">
-            <p className="text-xs text-muted-foreground">
-              Today's mindfulness: 12 minutes
-            </p>
-          </div>
-        </div>
-        
-        {/* Hidden audio element for Lo-Fi music */}
-        <audio ref={audioRef} loop preload="none" />
+            )}
+          </>
+        )}
       </CardContent>
     </Card>
   );

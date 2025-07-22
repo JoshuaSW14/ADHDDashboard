@@ -1,52 +1,57 @@
-import { useState, useRef } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Mic, Square, Play, Pause, Upload, Check, AlertCircle, Headphones } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import React, { useState, useRef, useEffect } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Textarea } from '@/components/ui/textarea';
+import { useToast } from '@/hooks/use-toast';
 import { useAudioRecorder } from '@/hooks/use-audio-recorder';
 import { useSpeechRecognition } from '@/hooks/use-speech-recognition';
-import { formatDuration, blobToFile, createAudioUrl, cleanupAudioUrl } from '@/lib/audio-utils';
+import { 
+  Mic, 
+  Square, 
+  Play, 
+  Pause, 
+  Upload, 
+  AlertCircle, 
+  Check,
+  Headphones
+} from 'lucide-react';
 import { apiRequest } from '@/lib/queryClient';
-import { VoiceMemo } from '@shared/schema';
-import { useToast } from '@/hooks/use-toast';
 
-interface VoiceMemoSuggestion {
-  action: string;
-  description: string;
+interface ProcessingResults {
+  voiceMemo: {
+    id: number;
+    transcription: string;
+    category: string;
+    duration: number | null;
+    audioPath: string | null;
+    createdAt: Date;
+    processed: boolean;
+  };
+  suggestions: Array<{
+    action: string;
+    description: string;
+  }>;
 }
 
-interface ProcessResponse {
-  voiceMemo: VoiceMemo;
-  suggestions: VoiceMemoSuggestion[];
-}
-
-/**
- * Voice memo recording widget with AI transcription and categorization
- */
 export function VoiceMemoWidget() {
-  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
-  const [audioUrl, setAudioUrl] = useState<string | null>(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [processingResults, setProcessingResults] = useState<ProcessResponse | null>(null);
-  const [manualTranscript, setManualTranscript] = useState('');
-  const [activeTab, setActiveTab] = useState('record');
-  
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const queryClient = useQueryClient();
   const { toast } = useToast();
-  
-  const {
-    isRecording,
-    startRecording,
-    stopRecording,
-    duration,
-    error: recordingError,
+  const queryClient = useQueryClient();
+  const audioRef = useRef<HTMLAudioElement>(null);
+
+  // Audio recording state
+  const { 
+    isRecording, 
+    startRecording, 
+    stopRecording, 
+    duration, 
+    error: recordingError 
   } = useAudioRecorder();
 
+  // Speech recognition state
   const {
     isSupported: speechSupported,
     startListening,
@@ -54,93 +59,152 @@ export function VoiceMemoWidget() {
     transcript: liveTranscript,
     isListening,
     error: speechError,
-    resetTranscript,
+    resetTranscript
   } = useSpeechRecognition();
 
-  // Upload voice memo mutation
+  // Local state
+  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [processingResults, setProcessingResults] = useState<ProcessingResults | null>(null);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [manualTranscript, setManualTranscript] = useState('');
+
+  // Handle recording controls
+  const handleRecordingToggle = async () => {
+    if (isRecording) {
+      try {
+        const blob = await stopRecording();
+        if (blob) {
+          setAudioBlob(blob);
+          const url = URL.createObjectURL(blob);
+          setAudioUrl(url);
+        }
+      } catch (error) {
+        console.error('Failed to stop recording:', error);
+        toast({
+          title: "Recording Error",
+          description: "Failed to stop recording. Please try again.",
+          variant: "destructive",
+        });
+      }
+    } else {
+      startRecording();
+    }
+  };
+
+  // Cleanup audio URL when component unmounts or when creating new recording
+  const cleanupAudioUrl = (url: string) => {
+    URL.revokeObjectURL(url);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (audioUrl) {
+        cleanupAudioUrl(audioUrl);
+      }
+    };
+  }, [audioUrl]);
+
+  // Handle audio playback
+  const togglePlayback = () => {
+    if (!audioRef.current) return;
+    
+    if (isPlaying) {
+      audioRef.current.pause();
+    } else {
+      audioRef.current.play();
+    }
+  };
+
+  // Format duration helper
+  const formatDuration = (seconds: number) => {
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  // Voice memo upload mutation
   const uploadMutation = useMutation({
-    mutationFn: async (file: File) => {
-      const formData = new FormData();
-      formData.append('audio', file);
+    mutationFn: async (audioBlob: Blob) => {
+      setIsProcessing(true);
       
-      const response = await apiRequest('POST', '/api/voice-memos', formData);
+      const formData = new FormData();
+      const audioFile = new File([audioBlob], 'voice-memo.webm', {
+        type: 'audio/webm'
+      });
+      formData.append('audio', audioFile);
+      
+      const response = await fetch('/api/voice-memos', {
+        method: 'POST',
+        body: formData,
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to upload voice memo');
+      }
+      
       return response.json();
     },
-    onSuccess: (voiceMemo: VoiceMemo) => {
-      queryClient.invalidateQueries({ queryKey: ['/api/voice-memos'] });
-      toast({
-        title: "Voice memo uploaded",
-        description: "Your voice memo is being processed...",
+    onSuccess: (data) => {
+      setProcessingResults({
+        voiceMemo: data,
+        suggestions: [
+          {
+            action: 'save_to_journal',
+            description: 'Save this transcription to your journal'
+          },
+          {
+            action: 'create_task',
+            description: 'Convert this into a task'
+          }
+        ]
       });
-      
-      // Automatically process the voice memo
-      processMutation.mutate(voiceMemo.id);
+      queryClient.invalidateQueries({ queryKey: ['/api/voice-memos'] });
+      setIsProcessing(false);
+      toast({
+        title: "Voice memo processed",
+        description: "Your audio has been transcribed and saved.",
+      });
     },
     onError: (error) => {
+      console.error('Upload error:', error);
+      setIsProcessing(false);
       toast({
+        title: "Processing failed",
+        description: "Failed to process your voice memo. Please try again.",
         variant: "destructive",
-        title: "Upload failed",
-        description: error.message,
       });
     },
   });
 
-  // Process voice memo mutation
-  const processMutation = useMutation({
-    mutationFn: async (id: number) => {
-      const response = await apiRequest('POST', `/api/voice-memos/${id}/process`);
-      const data = await response.json();
-      return data as ProcessResponse;
+  // Live transcription save mutation
+  const saveLiveTranscriptionMutation = useMutation({
+    mutationFn: async (transcription: string) => {
+      const response = await apiRequest('POST', '/api/voice-memos/live-transcription', {
+        transcription,
+        category: 'general',
+        processed: true
+      });
+      return response.json();
     },
-    onSuccess: (results) => {
-      setProcessingResults(results);
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/voice-memos'] });
+      resetTranscript();
       toast({
-        title: "Processing complete",
-        description: "Your voice memo has been transcribed and categorized.",
+        title: "Voice memo saved",
+        description: "Your transcription has been saved successfully.",
       });
     },
     onError: (error) => {
-      // Fallback when API quota is exceeded - suggest using free transcription
+      console.error('Failed to save live transcription:', error);
       toast({
-        title: "AI Processing unavailable",
-        description: "Try the 'Live Transcription' tab for free speech-to-text using your browser.",
+        title: "Error",
+        description: "Failed to save transcription. Please try again.",
         variant: "destructive",
       });
-      setActiveTab('live');
     },
   });
-
-  // Handle recording start
-  const handleStartRecording = async () => {
-    // Cleanup previous recording
-    if (audioUrl) {
-      cleanupAudioUrl(audioUrl);
-      setAudioUrl(null);
-    }
-    setAudioBlob(null);
-    setProcessingResults(null);
-    
-    await startRecording();
-  };
-
-  // Handle recording stop
-  const handleStopRecording = async () => {
-    const blob = await stopRecording();
-    if (blob) {
-      setAudioBlob(blob);
-      const url = createAudioUrl(blob);
-      setAudioUrl(url);
-    }
-  };
-
-  // Handle audio upload
-  const handleUpload = () => {
-    if (!audioBlob) return;
-    
-    const file = blobToFile(audioBlob, `voice_memo_${Date.now()}.webm`);
-    uploadMutation.mutate(file);
-  };
 
   // Handle live transcription save
   const handleSaveLiveTranscription = () => {
@@ -153,33 +217,7 @@ export function VoiceMemoWidget() {
       return;
     }
 
-    const fallbackResults = {
-      voiceMemo: {
-        id: Date.now(),
-        audioPath: '',
-        transcription: liveTranscript,
-        category: 'thought',
-        processed: true,
-        duration: null,
-        createdAt: new Date(),
-      },
-      suggestions: [
-        {
-          action: 'save_to_journal',
-          description: 'Save this transcription to your journal'
-        },
-        {
-          action: 'create_task',
-          description: 'Convert this into a task'
-        }
-      ]
-    };
-    
-    setProcessingResults(fallbackResults);
-    toast({
-      title: "Transcription saved",
-      description: "Your voice memo has been transcribed using browser speech recognition.",
-    });
+    saveLiveTranscriptionMutation.mutate(liveTranscript);
   };
 
   // Handle manual transcription save
@@ -212,244 +250,202 @@ export function VoiceMemoWidget() {
     };
     
     setProcessingResults(fallbackResults);
+    setManualTranscript('');
+    
     toast({
-      title: "Manual transcription saved",
-      description: "Your transcription has been saved.",
+      title: "Transcription saved",
+      description: "Your manual transcription has been saved.",
     });
   };
 
-  // Handle audio playback
-  const togglePlayback = () => {
-    if (!audioRef.current || !audioUrl) return;
-    
-    if (isPlaying) {
-      audioRef.current.pause();
-      setIsPlaying(false);
-    } else {
-      audioRef.current.play();
-      setIsPlaying(true);
+  // Handle upload button click
+  const handleUpload = () => {
+    if (audioBlob) {
+      uploadMutation.mutate(audioBlob);
     }
   };
 
   // Handle suggestion acceptance
-  const handleAcceptSuggestion = (suggestion: VoiceMemoSuggestion) => {
-    // This would typically navigate to the appropriate page or open a modal
+  const handleAcceptSuggestion = (suggestion: { action: string; description: string }) => {
     toast({
-      title: "Suggestion accepted",
+      title: "Suggestion noted",
       description: `Action: ${suggestion.action}`,
     });
-    
-    // TODO: Implement actual suggestion actions
-    console.log('Accepting suggestion:', suggestion);
   };
 
-  // Get category color
+  // Get category color for badges
   const getCategoryColor = (category: string) => {
-    switch (category) {
-      case 'task': return 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/20 dark:text-emerald-200';
-      case 'idea': return 'bg-blue-100 text-blue-800 dark:bg-blue-900/20 dark:text-blue-200';
-      case 'update': return 'bg-amber-100 text-amber-800 dark:bg-amber-900/20 dark:text-amber-200';
-      default: return 'bg-gray-100 text-gray-800 dark:bg-gray-900/20 dark:text-gray-200';
+    switch (category.toLowerCase()) {
+      case 'task': return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300';
+      case 'idea': return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300';
+      case 'update': return 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-300';
+      default: return 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300';
     }
   };
 
-  const isProcessing = uploadMutation.isPending || processMutation.isPending;
-
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <CardTitle>Voice Memo Assistant</CardTitle>
-          <Badge variant="secondary">Free Transcription</Badge>
-        </div>
+    <Card className="w-full max-w-md mx-auto">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-lg text-center">Voice Memo Assistant</CardTitle>
       </CardHeader>
-      <CardContent>
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full grid-cols-3 h-auto">
-            <TabsTrigger value="record" className="text-xs sm:text-sm px-2 py-2 text-wrap">
-              Record & Upload
-            </TabsTrigger>
-            <TabsTrigger value="live" className="text-xs sm:text-sm px-2 py-2 text-wrap">
-              Live Transcription
-            </TabsTrigger>
-            <TabsTrigger value="manual" className="text-xs sm:text-sm px-2 py-2 text-wrap">
-              Manual Entry
-            </TabsTrigger>
+      <CardContent className="space-y-4">
+        <Tabs defaultValue="record" className="w-full">
+          <TabsList className="grid w-full grid-cols-3 mb-6">
+            <TabsTrigger value="record" className="text-xs">Record</TabsTrigger>
+            <TabsTrigger value="live" className="text-xs">Live Transcription</TabsTrigger>
+            <TabsTrigger value="manual" className="text-xs">Manual Entry</TabsTrigger>
           </TabsList>
-          
+
           <TabsContent value="record" className="space-y-4">
-        <div className="text-center py-8">
-          {/* Recording Interface */}
-          <div className="relative mb-6">
-            <Button
-              size="lg"
-              className={`w-20 h-20 rounded-full transition-all duration-300 ${
-                isRecording 
-                  ? 'bg-red-500 hover:bg-red-600 animate-pulse' 
-                  : 'bg-gradient-to-br from-red-500 to-red-600 hover:from-red-600 hover:to-red-700'
-              }`}
-              onClick={isRecording ? handleStopRecording : handleStartRecording}
-              disabled={isProcessing}
-            >
-              {isRecording ? (
-                <Square className="w-8 h-8 text-white" />
-              ) : (
-                <Mic className="w-8 h-8 text-white" />
-              )}
-            </Button>
-            
-            {/* Recording duration display */}
-            {(isRecording || duration > 0) && (
-              <div className="absolute -bottom-2 left-1/2 transform -translate-x-1/2">
-                <Badge variant="outline" className="bg-background">
-                  {formatDuration(duration)}
-                </Badge>
-              </div>
-            )}
-          </div>
-          
-          {/* Waveform visualization placeholder */}
-          {isRecording && (
-            <div className="flex justify-center items-end space-x-1 mb-4 h-12">
-              {[20, 40, 60, 80, 50, 30, 10].map((height, index) => (
-                <div
-                  key={index}
-                  className={`w-1 bg-primary rounded-full transition-all duration-300 animate-pulse`}
-                  style={{ 
-                    height: `${height}%`, 
-                    animationDelay: `${index * 0.1}s` 
-                  }}
-                />
-              ))}
-            </div>
-          )}
-          
-          <p className="text-sm text-muted-foreground mb-4">
-            {isRecording 
-              ? "Recording... Tap to stop" 
-              : audioBlob 
-                ? "Recording ready. Upload to transcribe" 
-                : "Tap to start recording your thoughts, tasks, or ideas"
-            }
-          </p>
-          
-          {/* Recording Error */}
-          {recordingError && (
-            <Alert className="mb-4">
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>{recordingError}</AlertDescription>
-            </Alert>
-          )}
-          
-          {/* Audio playback and upload controls */}
-          {audioBlob && !processingResults && (
-            <div className="space-y-4">
-              <div className="flex justify-center space-x-2">
-                <Button 
-                  variant="outline" 
-                  size="sm"
-                  onClick={togglePlayback}
-                  disabled={!audioUrl}
+            <div className="text-center py-8">
+              <div className="relative mb-6">
+                <Button
+                  size="lg"
+                  className={`w-20 h-20 rounded-full transition-all duration-300 ${
+                    isRecording 
+                      ? 'bg-red-500 hover:bg-red-600 animate-pulse' 
+                      : 'bg-gradient-to-br from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700'
+                  }`}
+                  onClick={handleRecordingToggle}
                 >
-                  {isPlaying ? (
-                    <Pause className="w-4 h-4 mr-2" />
+                  {isRecording ? (
+                    <Square className="w-8 h-8 text-white" />
                   ) : (
-                    <Play className="w-4 h-4 mr-2" />
+                    <Mic className="w-8 h-8 text-white" />
                   )}
-                  {isPlaying ? 'Pause' : 'Play'}
                 </Button>
                 
-                <Button 
-                  onClick={handleUpload}
-                  disabled={isProcessing}
-                  className="bg-primary hover:bg-primary/90"
-                >
-                  {isProcessing ? (
-                    <>
-                      <div className="w-4 h-4 mr-2 animate-spin rounded-full border-2 border-background border-t-transparent" />
-                      Processing...
-                    </>
-                  ) : (
-                    <>
-                      <Upload className="w-4 h-4 mr-2" />
-                      Upload & Transcribe
-                    </>
-                  )}
-                </Button>
-              </div>
-              
-              {/* Audio element for playback */}
-              {audioUrl && (
-                <audio
-                  ref={audioRef}
-                  src={audioUrl}
-                  onEnded={() => setIsPlaying(false)}
-                  onPause={() => setIsPlaying(false)}
-                  onPlay={() => setIsPlaying(true)}
-                  className="hidden"
-                />
-              )}
-            </div>
-          )}
-          
-          {/* Processing Results */}
-          {processingResults && (
-            <div className="space-y-4 text-left">
-              <div className="bg-muted rounded-lg p-4">
-                <h4 className="text-sm font-medium mb-2">Transcription:</h4>
-                <p className="text-sm text-muted-foreground">
-                  "{processingResults.voiceMemo.transcription}"
-                </p>
-                {processingResults.voiceMemo.category && (
-                  <div className="mt-2">
-                    <Badge className={getCategoryColor(processingResults.voiceMemo.category)}>
-                      {processingResults.voiceMemo.category}
+                {isRecording && (
+                  <div className="absolute -bottom-6 left-1/2 transform -translate-x-1/2">
+                    <Badge variant="secondary" className="animate-pulse">
+                      {formatDuration(duration)}
                     </Badge>
                   </div>
                 )}
               </div>
               
-              {processingResults.suggestions.length > 0 && (
-                <div className="space-y-2">
-                  <h4 className="text-sm font-medium">AI Suggestions:</h4>
-                  {processingResults.suggestions.map((suggestion, index) => (
-                    <div
-                      key={index}
-                      className="flex items-center justify-between bg-muted/50 rounded-lg p-3 hover:bg-muted transition-colors"
+              <p className="text-sm text-muted-foreground mb-4">
+                {isRecording 
+                  ? "Recording... Tap to stop" 
+                  : audioBlob 
+                    ? "Recording ready. Upload to transcribe" 
+                    : "Tap to start recording your thoughts, tasks, or ideas"
+                }
+              </p>
+              
+              {recordingError && (
+                <Alert className="mb-4">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>{recordingError}</AlertDescription>
+                </Alert>
+              )}
+              
+              {audioBlob && !processingResults && (
+                <div className="space-y-4">
+                  <div className="flex justify-center space-x-2">
+                    <Button 
+                      variant="outline" 
+                      size="sm"
+                      onClick={togglePlayback}
+                      disabled={!audioUrl}
                     >
-                      <div className="flex items-center space-x-2">
-                        <Check className="w-4 h-4 text-emerald-600" />
-                        <span className="text-sm font-medium">{suggestion.description}</span>
-                      </div>
-                      <Button
-                        size="sm"
-                        onClick={() => handleAcceptSuggestion(suggestion)}
-                        className="ml-2"
-                      >
-                        Accept
-                      </Button>
-                    </div>
-                  ))}
+                      {isPlaying ? (
+                        <Pause className="w-4 h-4 mr-2" />
+                      ) : (
+                        <Play className="w-4 h-4 mr-2" />
+                      )}
+                      {isPlaying ? 'Pause' : 'Play'}
+                    </Button>
+                    
+                    <Button 
+                      onClick={handleUpload}
+                      disabled={isProcessing}
+                      className="bg-primary hover:bg-primary/90"
+                    >
+                      {isProcessing ? (
+                        <>
+                          <div className="w-4 h-4 mr-2 animate-spin rounded-full border-2 border-background border-t-transparent" />
+                          Processing...
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="w-4 h-4 mr-2" />
+                          Upload & Transcribe
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                  
+                  {audioUrl && (
+                    <audio
+                      ref={audioRef}
+                      src={audioUrl}
+                      onEnded={() => setIsPlaying(false)}
+                      onPause={() => setIsPlaying(false)}
+                      onPlay={() => setIsPlaying(true)}
+                      className="hidden"
+                    />
+                  )}
                 </div>
               )}
               
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setProcessingResults(null);
-                  setAudioBlob(null);
-                  if (audioUrl) {
-                    cleanupAudioUrl(audioUrl);
-                    setAudioUrl(null);
-                  }
-                }}
-              >
-                Record Another
-              </Button>
+              {processingResults && (
+                <div className="space-y-4 text-left">
+                  <div className="bg-muted rounded-lg p-4">
+                    <h4 className="text-sm font-medium mb-2">Transcription:</h4>
+                    <p className="text-sm text-muted-foreground">
+                      "{processingResults.voiceMemo.transcription}"
+                    </p>
+                    {processingResults.voiceMemo.category && (
+                      <div className="mt-2">
+                        <Badge className={getCategoryColor(processingResults.voiceMemo.category)}>
+                          {processingResults.voiceMemo.category}
+                        </Badge>
+                      </div>
+                    )}
+                  </div>
+                  
+                  {processingResults.suggestions.length > 0 && (
+                    <div className="space-y-2">
+                      <h4 className="text-sm font-medium">AI Suggestions:</h4>
+                      {processingResults.suggestions.map((suggestion, index) => (
+                        <div
+                          key={index}
+                          className="flex items-center justify-between bg-muted/50 rounded-lg p-3 hover:bg-muted transition-colors"
+                        >
+                          <div className="flex items-center space-x-2">
+                            <Check className="w-4 h-4 text-emerald-600" />
+                            <span className="text-sm font-medium">{suggestion.description}</span>
+                          </div>
+                          <Button
+                            size="sm"
+                            onClick={() => handleAcceptSuggestion(suggestion)}
+                            className="ml-2"
+                          >
+                            Accept
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setProcessingResults(null);
+                      setAudioBlob(null);
+                      if (audioUrl) {
+                        cleanupAudioUrl(audioUrl);
+                        setAudioUrl(null);
+                      }
+                    }}
+                  >
+                    Record Another
+                  </Button>
+                </div>
+              )}
             </div>
-          )}
-        </div>
           </TabsContent>
 
           <TabsContent value="live" className="space-y-4">
@@ -520,18 +516,15 @@ export function VoiceMemoWidget() {
           </TabsContent>
 
           <TabsContent value="manual" className="space-y-4">
-            <div className="py-4">
-              <div className="text-center mb-4">
-                <h3 className="font-medium mb-2">Manual Transcription</h3>
-                <p className="text-sm text-muted-foreground">
-                  Play your recording and type what you hear, or enter any voice memo content manually.
-                </p>
-              </div>
-
+            <div className="text-center py-4">
+              <p className="text-sm text-muted-foreground mb-4">
+                Type or paste your transcription manually
+              </p>
+              
               {audioUrl && (
-                <div className="flex items-center justify-center gap-4 mb-4">
-                  <Button
-                    variant="outline"
+                <div className="flex justify-center items-center gap-2 mb-4">
+                  <Button 
+                    variant="outline" 
                     size="sm"
                     onClick={togglePlayback}
                   >
