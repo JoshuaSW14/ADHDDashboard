@@ -132,7 +132,7 @@ export function JournalWidget() {
             <div className="bg-muted animate-pulse rounded-lg p-3 mt-2 h-6" />
           ) : (
             <p className="text-primary font-medium mt-1">
-              "{prompt?.prompt}" {prompt?.emoji}
+              {typeof prompt === 'string' ? `"${prompt}"` : `"${prompt?.prompt}" ${prompt?.emoji || ''}`}
             </p>
           )}
         </div>
