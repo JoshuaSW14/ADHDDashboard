@@ -44,15 +44,15 @@ export function NavigationHeader() {
           <nav className="hidden md:flex space-x-4 lg:space-x-8">
             {navigationLinks.map((link) => (
               <Link key={link.href} href={link.href}>
-                <a
-                  className={`font-medium transition-colors text-sm lg:text-base ${
+                <span
+                  className={`font-medium transition-colors text-sm lg:text-base cursor-pointer ${
                     link.active
                       ? "text-primary border-b-2 border-primary pb-1"
                       : "text-muted-foreground hover:text-primary"
                   }`}
                 >
                   {link.label}
-                </a>
+                </span>
               </Link>
             ))}
           </nav>
