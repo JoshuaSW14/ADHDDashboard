@@ -1,0 +1,335 @@
+/**
+ * Jarvis/Iron Man Theme Styles
+ * Futuristic UI styles with holographic effects and animations
+ */
+
+/* Jarvis Glow Effects */
+.jarvis-glow {
+  position: relative;
+  transition: all 0.3s ease;
+}
+
+.jarvis-glow::before {
+  content: '';
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  right: -2px;
+  bottom: -2px;
+  background: linear-gradient(45deg, #00d4ff, #0099cc, #00ffff, #00d4ff);
+  border-radius: inherit;
+  z-index: -1;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.jarvis-glow:hover::before {
+  opacity: 0.7;
+  animation: jarvis-pulse 1.5s infinite;
+}
+
+@keyframes jarvis-pulse {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
+
+/* Holographic Card Effect */
+.jarvis-hologram {
+  background: linear-gradient(135deg, 
+    rgba(0, 212, 255, 0.05) 0%, 
+    rgba(0, 153, 204, 0.1) 50%, 
+    rgba(0, 255, 255, 0.05) 100%);
+  border: 1px solid rgba(0, 212, 255, 0.2);
+  backdrop-filter: blur(10px);
+  position: relative;
+  overflow: hidden;
+}
+
+.jarvis-hologram::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, 
+    transparent, 
+    rgba(0, 212, 255, 0.1), 
+    transparent);
+  animation: jarvis-shimmer 3s infinite;
+}
+
+@keyframes jarvis-shimmer {
+  0% { left: -100%; }
+  100% { left: 100%; }
+}
+
+/* Neural Network Text Effect */
+.jarvis-text {
+  color: #00d4ff;
+  text-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
+  font-weight: 500;
+  letter-spacing: 0.5px;
+}
+
+/* Processing Animation */
+.jarvis-processing {
+  position: relative;
+}
+
+.jarvis-processing::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, 
+    transparent, 
+    #00d4ff, 
+    transparent);
+  animation: jarvis-scan 2s infinite;
+}
+
+@keyframes jarvis-scan {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+/* Recording Pulse Effect */
+.jarvis-recording {
+  animation: jarvis-record-pulse 1s infinite;
+  box-shadow: 0 0 20px rgba(255, 0, 0, 0.5);
+}
+
+@keyframes jarvis-record-pulse {
+  0%, 100% { 
+    box-shadow: 0 0 20px rgba(255, 0, 0, 0.5);
+    transform: scale(1);
+  }
+  50% { 
+    box-shadow: 0 0 30px rgba(255, 0, 0, 0.8);
+    transform: scale(1.05);
+  }
+}
+
+/* Holographic Button */
+.jarvis-button {
+  background: linear-gradient(135deg, 
+    rgba(0, 212, 255, 0.1) 0%, 
+    rgba(0, 153, 204, 0.2) 50%, 
+    rgba(0, 255, 255, 0.1) 100%);
+  border: 1px solid rgba(0, 212, 255, 0.3);
+  color: #00d4ff;
+  text-shadow: 0 0 5px rgba(0, 212, 255, 0.5);
+  transition: all 0.3s ease;
+}
+
+.jarvis-button:hover {
+  background: linear-gradient(135deg, 
+    rgba(0, 212, 255, 0.2) 0%, 
+    rgba(0, 153, 204, 0.3) 50%, 
+    rgba(0, 255, 255, 0.2) 100%);
+  border-color: rgba(0, 212, 255, 0.5);
+  box-shadow: 0 0 15px rgba(0, 212, 255, 0.3);
+  transform: translateY(-1px);
+}
+
+/* Data Stream Effect */
+.jarvis-data-stream {
+  position: relative;
+  overflow: hidden;
+}
+
+.jarvis-data-stream::before {
+  content: '01001010 01000001 01010010 01010110 01001001 01010011';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  font-family: 'Courier New', monospace;
+  font-size: 8px;
+  color: rgba(0, 212, 255, 0.1);
+  overflow: hidden;
+  white-space: pre;
+  line-height: 1.2;
+  animation: jarvis-data-scroll 20s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes jarvis-data-scroll {
+  0% { transform: translateY(100%); }
+  100% { transform: translateY(-100%); }
+}
+
+/* HUD Grid */
+.jarvis-grid {
+  background-image: 
+    linear-gradient(rgba(0, 212, 255, 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 212, 255, 0.1) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Status Indicator */
+.jarvis-status-online {
+  background: radial-gradient(circle, #00ff00 0%, #00aa00 100%);
+  box-shadow: 0 0 10px rgba(0, 255, 0, 0.5);
+  animation: jarvis-status-pulse 2s infinite;
+}
+
+.jarvis-status-offline {
+  background: radial-gradient(circle, #ff0000 0%, #aa0000 100%);
+  box-shadow: 0 0 10px rgba(255, 0, 0, 0.5);
+}
+
+@keyframes jarvis-status-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+/* Neural Connection Lines */
+.jarvis-connection {
+  position: relative;
+}
+
+.jarvis-connection::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: -20px;
+  width: 40px;
+  height: 1px;
+  background: linear-gradient(90deg, 
+    rgba(0, 212, 255, 0.8), 
+    rgba(0, 212, 255, 0.2));
+  animation: jarvis-connection-pulse 1.5s infinite;
+}
+
+@keyframes jarvis-connection-pulse {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 1; }
+}
+
+/* Floating Panel */
+.jarvis-panel {
+  background: rgba(0, 20, 40, 0.9);
+  border: 1px solid rgba(0, 212, 255, 0.3);
+  backdrop-filter: blur(20px);
+  box-shadow: 
+    0 8px 32px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(0, 212, 255, 0.1);
+}
+
+/* Gradient Text */
+.jarvis-gradient-text {
+  background: linear-gradient(135deg, #00d4ff, #0099cc, #00ffff);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  font-weight: 600;
+}
+
+/* Loading Spinner - Jarvis Style */
+.jarvis-spinner {
+  width: 40px;
+  height: 40px;
+  border: 2px solid rgba(0, 212, 255, 0.2);
+  border-top: 2px solid #00d4ff;
+  border-radius: 50%;
+  animation: jarvis-spin 1s linear infinite;
+}
+
+@keyframes jarvis-spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* Progress Bar */
+.jarvis-progress {
+  background: rgba(0, 212, 255, 0.1);
+  border: 1px solid rgba(0, 212, 255, 0.2);
+  overflow: hidden;
+}
+
+.jarvis-progress-fill {
+  background: linear-gradient(90deg, #00d4ff, #00ffff);
+  box-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
+  animation: jarvis-progress-glow 2s infinite;
+}
+
+@keyframes jarvis-progress-glow {
+  0%, 100% { box-shadow: 0 0 10px rgba(0, 212, 255, 0.5); }
+  50% { box-shadow: 0 0 20px rgba(0, 212, 255, 0.8); }
+}
+
+/* Typography Enhancements */
+.jarvis-heading {
+  color: #00d4ff;
+  text-shadow: 0 0 15px rgba(0, 212, 255, 0.3);
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+.jarvis-subheading {
+  color: #b3e5fc;
+  text-shadow: 0 0 8px rgba(179, 229, 252, 0.3);
+  font-weight: 400;
+  letter-spacing: 0.5px;
+}
+
+/* Interactive Elements */
+.jarvis-interactive {
+  transition: all 0.3s ease;
+  cursor: pointer;
+}
+
+.jarvis-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 20px rgba(0, 212, 255, 0.2);
+}
+
+/* Voice Wave Animation */
+.jarvis-voice-wave {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.jarvis-voice-wave span {
+  width: 3px;
+  background: #00d4ff;
+  animation: jarvis-wave 1s infinite ease-in-out;
+}
+
+.jarvis-voice-wave span:nth-child(1) { animation-delay: 0s; }
+.jarvis-voice-wave span:nth-child(2) { animation-delay: 0.1s; }
+.jarvis-voice-wave span:nth-child(3) { animation-delay: 0.2s; }
+.jarvis-voice-wave span:nth-child(4) { animation-delay: 0.3s; }
+.jarvis-voice-wave span:nth-child(5) { animation-delay: 0.4s; }
+
+@keyframes jarvis-wave {
+  0%, 40%, 100% {
+    height: 10px;
+    opacity: 0.5;
+  }
+  20% {
+    height: 20px;
+    opacity: 1;
+  }
+}
+
+/* Responsive Adjustments */
+@media (max-width: 768px) {
+  .jarvis-glow::before {
+    display: none; /* Reduce effects on mobile for performance */
+  }
+  
+  .jarvis-shimmer {
+    animation-duration: 5s; /* Slower animations on mobile */
+  }
+  
+  .jarvis-data-stream::before {
+    display: none; /* Hide complex background effects on mobile */
+  }
+}

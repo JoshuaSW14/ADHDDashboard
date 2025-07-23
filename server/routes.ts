@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import multer from "multer";
-import { storage } from "./storage";
+import { storage } from "./models/storage";
 import { transcribeAudio, categorizeTranscription, generateInsights, generateJournalPrompt } from "./services/openai";
 import { saveAudioFile, deleteAudioFile, validateAudioFile, getAudioDuration } from "./services/audioProcessor";
 import {
