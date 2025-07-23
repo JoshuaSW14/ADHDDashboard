@@ -35,7 +35,7 @@ export async function transcribeAudio(audioFilePath: string): Promise<{ text: st
     if (error?.code === 'insufficient_quota' || error?.status === 429) {
       console.log("OpenAI quota exceeded, will use browser-based transcription fallback");
       return {
-        text: null // Signal that we need browser-based transcription
+        text: "" // Signal that we need browser-based transcription
       };
     }
     

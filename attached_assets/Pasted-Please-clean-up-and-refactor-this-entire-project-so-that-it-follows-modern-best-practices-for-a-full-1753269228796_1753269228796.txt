@@ -1,0 +1,39 @@
+Please clean up and refactor this entire project so that it follows modern best practices for a full-stack React + Node.js app. Organize the folders logically and improve the readability of the code for a developer working locally. Here’s what I want:
+
+1. **Folder Structure**:
+   - Separate folders for: `client` (React frontend), `server` (Express backend), `shared` (shared models/helpers if needed), and `tests` (e2e and unit tests).
+   - Inside `client`, include: `components`, `pages`, `hooks`, `services`, `utils`, and `styles`.
+   - Inside `server`, include: `routes`, `controllers`, `services`, `models`, and `middleware`.
+
+2. **Code Standards**:
+   - Use ES6+ features consistently (arrow functions, destructuring, template literals, etc.).
+   - Add meaningful comments above all functions, components, and complex logic using `//` or `/** */` format.
+   - Use `.env` for config (e.g., API keys or ports).
+   - Ensure variables and function names follow camelCase or PascalCase conventions.
+
+3. **Improvements**:
+   - Add prop types or TypeScript interfaces where needed (depending on language used).
+   - Ensure React code uses functional components and hooks only (no legacy classes).
+   - Break down large components into smaller reusable pieces where applicable.
+   - Add helpful utility functions to `utils` folder if logic is reused.
+
+4. **Tests**:
+   - Move or organize unit tests to `tests/unit` and e2e tests (like voice memo flow or task creation) to `tests/e2e`.
+   - Add example test coverage using Jest and either Cypress or Playwright.
+
+5. **README**:
+   - Create or update `README.md` with clear local setup instructions:
+     - `npm install`
+     - `npm run dev` or `npm start`
+     - Explain how to start both client and server
+     - Explain how to run tests
+     - Mention any env variables that need to be configured
+
+6. **Deployment Ready**:
+   - Include a `package.json` in both client and server directories.
+   - Add a top-level `Procfile` or `start.sh` if needed for easier hosting.
+   - Include a `.replit` file and `.env.example`.
+
+Once this is done, I want to be able to download the entire project as a zip file and run it locally with `npm install` and `npm run dev` in both the `client` and `server` folders.
+
+Please begin the cleanup now and show me progress as you go.
