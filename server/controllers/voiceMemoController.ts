@@ -65,6 +65,10 @@ export const processVoiceMemo = async (req: Request, res: Response) => {
 
     try {
       // Attempt AI transcription with OpenAI Whisper
+      if (!voiceMemo.audioPath) {
+        return res.status(400).json({ error: "No audio file available for transcription" });
+      }
+
       const transcriptionResult = await transcribeAudio(voiceMemo.audioPath);
       transcription = typeof transcriptionResult === 'string' ? transcriptionResult : transcriptionResult.text;
       

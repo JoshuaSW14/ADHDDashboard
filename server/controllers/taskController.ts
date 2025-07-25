@@ -19,14 +19,14 @@ export const createTask = async (req: Request, res: Response) => {
     const task = await storage.createTask({
       ...validatedData,
       createdAt: new Date(),
-      completedAt: null,
+      completedAt: null, // Set to null initially
     });
 
     res.status(201).json(task);
   } catch (error) {
     console.error("Error creating task:", error);
-    if (error.name === "ZodError") {
-      return res.status(400).json({ error: "Invalid task data", details: error.errors });
+    if (typeof error === "object" && error !== null && "name" in error && (error as any).name === "ZodError") {
+      return res.status(400).json({ error: "Invalid task data", details: (error as any).errors });
     }
     res.status(500).json({ error: "Failed to create task" });
   }
@@ -96,12 +96,12 @@ export const updateTask = async (req: Request, res: Response) => {
       }
     }
 
-    const updatedTask = await storage.updateTask(taskId, validatedData);
+    const updatedTask = await storage.updateTask(taskId, validatedData as any);
     res.json(updatedTask);
   } catch (error) {
     console.error("Error updating task:", error);
-    if (error.name === "ZodError") {
-      return res.status(400).json({ error: "Invalid task data", details: error.errors });
+    if (typeof error === "object" && error !== null && "name" in error && (error as any).name === "ZodError") {
+      return res.status(400).json({ error: "Invalid task data", details: (error as any).errors });
     }
     res.status(500).json({ error: "Failed to update task" });
   }

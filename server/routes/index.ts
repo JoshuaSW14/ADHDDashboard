@@ -47,8 +47,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertPomodoroSessionSchema.parse(req.body);
       const session = await storage.createPomodoroSession({
-        ...validatedData,
-        createdAt: new Date(),
+        ...validatedData
       });
       res.json(session);
     } catch (error) {
@@ -84,8 +83,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertMeditationSessionSchema.parse(req.body);
       const session = await storage.createMeditationSession({
-        ...validatedData,
-        createdAt: new Date(),
+        ...validatedData
       });
       res.json(session);
     } catch (error) {
@@ -109,8 +107,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertAiInsightSchema.parse(req.body);
       const insight = await storage.createAiInsight({
-        ...validatedData,
-        createdAt: new Date(),
+        ...validatedData
       });
       res.json(insight);
     } catch (error) {
@@ -154,7 +151,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/ai-insights/generate", async (req, res) => {
     try {
-      const insights = await generateInsights();
+      const insights = await generateInsights(req.body);
       res.json({ insights });
     } catch (error) {
       console.error("Error generating insights:", error);
@@ -189,8 +186,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertProjectSchema.parse(req.body);
       const project = await storage.createProject({
-        ...validatedData,
-        createdAt: new Date(),
+        ...validatedData
       });
       res.json(project);
     } catch (error) {
@@ -251,8 +247,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertProjectTaskSchema.parse(req.body);
       const task = await storage.createProjectTask({
-        ...validatedData,
-        createdAt: new Date(),
+        ...validatedData
       });
       res.json(task);
     } catch (error) {

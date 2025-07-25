@@ -54,7 +54,7 @@ export default function ProjectsPage() {
     title: '',
     description: '',
     category: '',
-    priority: 'medium' as const,
+    priority: '' as 'low' | 'medium' | 'high',
     status: 'planning' as const
   });
   const [newTask, setNewTask] = useState({

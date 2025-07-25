@@ -1,5 +1,27 @@
 import OpenAI from "openai";
 import fs from "fs";
+import { fileURLToPath } from "url";
+import path from "path";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+//#region Cache for journal prompts
+const cacheFilePath = path.join(__dirname, "../../cache/journalPrompt.json");
+
+function loadFromDisk(): { date: string; prompt: string; emoji: string } | null {
+  if (fs.existsSync(cacheFilePath)) {
+    const data = fs.readFileSync(cacheFilePath, "utf-8");
+    return JSON.parse(data);
+  }
+  return null;
+}
+
+function saveToDisk(prompt: string, emoji: string, date: string) {
+  const cacheData = { prompt, emoji, date };
+  fs.writeFileSync(cacheFilePath, JSON.stringify(cacheData, null, 2), "utf-8");
+}
+//#endregion
 
 if (!process.env.OPENAI_API_KEY) {
   console.error("OpenAI API key not found. Please set OPENAI_API_KEY environment variable.");
@@ -19,12 +41,13 @@ console.log("OpenAI initialized with API key:", process.env.OPENAI_API_KEY ? "âœ
 export async function transcribeAudio(audioFilePath: string): Promise<{ text: string }> {
   try {
     const audioReadStream = fs.createReadStream(audioFilePath);
-    
+    console.log("Using AI to transcribe audio file:", audioFilePath);
     const transcription = await openai.audio.transcriptions.create({
       file: audioReadStream,
-      model: "whisper-1",
+      model: "gpt-4o-transcribe",
     });
 
+    console.log("Transcription result:", transcription);
     return {
       text: transcription.text,
     };
@@ -54,6 +77,7 @@ export async function categorizeTranscription(text: string): Promise<{
   suggestions: Array<{ action: string; description: string }>;
 }> {
   try {
+    console.log("Using AI to categorize transcription:", text);
     const response = await openai.chat.completions.create({
       model: "gpt-4o", // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
       messages: [
@@ -88,6 +112,7 @@ export async function categorizeTranscription(text: string): Promise<{
     });
 
     const result = JSON.parse(response.choices[0].message.content || "{}");
+    console.log("Categorization result:", result);
     
     return {
       category: result.category || "thought",
@@ -157,6 +182,7 @@ export async function generateInsights(data: {
   relatedData?: Record<string, any>;
 }>> {
   try {
+    console.log("Generating AI insights with data:", JSON.stringify(data, null, 2));
     const response = await openai.chat.completions.create({
       model: "gpt-4o", // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
       messages: [
@@ -212,6 +238,13 @@ export async function generateInsights(data: {
  * @returns A personalized journal prompt
  */
 export async function generateJournalPrompt(): Promise<{ prompt: string; emoji: string }> {
+  const today = new Date().toISOString().split("T")[0];
+  const cache = loadFromDisk();
+
+  if (cache && cache.date === today) {
+    return { prompt: cache.prompt, emoji: cache.emoji };
+  }
+
   try {
     const response = await openai.chat.completions.create({
       model: "gpt-4o", // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
@@ -240,6 +273,8 @@ export async function generateJournalPrompt(): Promise<{ prompt: string; emoji: 
     });
 
     const result = JSON.parse(response.choices[0].message.content || "{}");
+    saveToDisk(result.prompt, result.emoji, today);
+    console.log("Generated journal prompt:", result);
     return {
       prompt: result.prompt || "What's one thing that went well today?",
       emoji: result.emoji || "âœ¨",

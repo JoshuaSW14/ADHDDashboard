@@ -18,15 +18,14 @@ export const createJournalEntry = async (req: Request, res: Response) => {
     const validatedData = insertJournalEntrySchema.parse(req.body);
 
     const entry = await storage.createJournalEntry({
-      ...validatedData,
-      createdAt: new Date(),
+      ...validatedData
     });
 
     res.status(201).json(entry);
   } catch (error) {
     console.error("Error creating journal entry:", error);
-    if (error.name === "ZodError") {
-      return res.status(400).json({ error: "Invalid journal entry data", details: error.errors });
+    if (typeof error === "object" && error !== null && "name" in error && (error as any).name === "ZodError") {
+      return res.status(400).json({ error: "Invalid journal entry data", details: (error as any).errors });
     }
     res.status(500).json({ error: "Failed to create journal entry" });
   }
@@ -89,12 +88,12 @@ export const updateJournalEntry = async (req: Request, res: Response) => {
     // Validate request body against partial schema
     const validatedData = insertJournalEntrySchema.partial().parse(req.body);
 
-    const updatedEntry = await storage.updateJournalEntry(entryId, validatedData);
+    const updatedEntry = await storage.updateJournalEntry(entryId, validatedData as any);
     res.json(updatedEntry);
   } catch (error) {
     console.error("Error updating journal entry:", error);
-    if (error.name === "ZodError") {
-      return res.status(400).json({ error: "Invalid journal entry data", details: error.errors });
+    if (typeof error === "object" && error !== null && "name" in error && (error as any).name === "ZodError") {
+      return res.status(400).json({ error: "Invalid journal entry data", details: (error as any).errors });
     }
     res.status(500).json({ error: "Failed to update journal entry" });
   }
@@ -133,7 +132,8 @@ export const getDailyPrompt = async (req: Request, res: Response) => {
 
     try {
       // Attempt to generate AI-powered prompt
-      prompt = await generateJournalPrompt();
+      const generated = await generateJournalPrompt();
+      prompt = generated.prompt;
     } catch (error) {
       console.error("Error generating journal prompt:", error);
       // Use fallback prompt when AI service is unavailable

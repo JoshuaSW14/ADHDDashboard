@@ -38,13 +38,6 @@ export default function Dashboard() {
               You've completed 5 tasks today. Keep up the momentum!
             </p>
           </div>
-          <div className="hidden sm:block lg:block flex-shrink-0">
-            <div className="w-20 h-20 sm:w-24 sm:h-24 lg:w-32 lg:h-32 bg-primary/20 dark:bg-primary/30 rounded-full flex items-center justify-center">
-              <svg className="w-8 h-8 sm:w-12 sm:h-12 lg:w-16 lg:h-16 text-primary" fill="currentColor" viewBox="0 0 20 20">
-                <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
-              </svg>
-            </div>
-          </div>
         </div>
       </div>
 
@@ -132,8 +125,7 @@ export default function Dashboard() {
 
         {/* Footer */}
         <footer className="mt-8 sm:mt-12 text-center text-sm text-muted-foreground">
-          <p>FocusNest - ADHD-Friendly Productivity Dashboard</p>
-          <p className="mt-1">Built with React, Express.js, and ❤️ for neurodivergent minds</p>
+          <p>FocusNest</p>
         </footer>
       </div>
     </main>

@@ -112,6 +112,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json(voiceMemo);
       }
 
+      if (!voiceMemo.audioPath) {
+        return res.status(400).json({ error: "No audio file available for transcription" });
+      }
+
       // Transcribe audio
       const { text } = await transcribeAudio(voiceMemo.audioPath);
       
@@ -142,7 +146,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         processed: true,
       });
 
-      res.json({ voiceMemo: updated, suggestions });
+      console.log("Voice memo processed:", suggestions);
+      res.json({ voiceMemo: updated, aiSuggestions: suggestions });
     } catch (error) {
       console.error("Error processing voice memo:", error);
       res.status(500).json({ error: "Failed to process voice memo" });
@@ -189,7 +194,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const id = parseInt(req.params.id);
       const voiceMemo = await storage.getVoiceMemo(id);
       
-      if (voiceMemo) {
+      if (voiceMemo?.audioPath) {
         await deleteAudioFile(voiceMemo.audioPath);
       }
       

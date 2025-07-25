@@ -146,7 +146,7 @@ export class DatabaseStorage implements IStorage {
 
   // Task Operations
   async createTask(task: InsertTask): Promise<Task> {
-    const [created] = await db.insert(tasks).values(task).returning();
+    const [created] = await db.insert(tasks).values(task as any).returning();
     return created;
   }
 
@@ -192,7 +192,7 @@ export class DatabaseStorage implements IStorage {
 
   // Journal Entry Operations
   async createJournalEntry(entry: InsertJournalEntry): Promise<JournalEntry> {
-    const [created] = await db.insert(journalEntries).values(entry).returning();
+    const [created] = await db.insert(journalEntries).values(entry as any).returning();
     return created;
   }
 
@@ -398,7 +398,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getCalendarEvents(): Promise<CalendarEvent[]> {
-    return await db.select().from(calendarEvents).orderBy(calendarEvents.startTime);
+    return await db.select().from(calendarEvents).orderBy(calendarEvents.date);
   }
 
   async getCalendarEvent(id: number): Promise<CalendarEvent | undefined> {

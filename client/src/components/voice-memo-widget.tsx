@@ -31,7 +31,7 @@ interface ProcessingResults {
     createdAt: Date;
     processed: boolean;
   };
-  suggestions: Array<{
+  aiSuggestions: Array<{
     action: string;
     description: string;
   }>;
@@ -236,6 +236,7 @@ export function VoiceMemoWidget() {
       }
     },
     onSuccess: (data) => {
+      console.log('Voice memo processed successfully:', data);
       setProcessingResults(data);
       queryClient.invalidateQueries({ queryKey: ['/api/voice-memos'] });
       setIsProcessing(false);
@@ -320,7 +321,7 @@ export function VoiceMemoWidget() {
         duration: duration,
         createdAt: new Date(),
       },
-      suggestions: [
+      aiSuggestions: [
         {
           action: 'save_to_journal',
           description: 'Save this transcription to your journal'
@@ -500,10 +501,10 @@ export function VoiceMemoWidget() {
                     )}
                   </div>
                   
-                  {processingResults.suggestions.length > 0 && (
+                  {processingResults.aiSuggestions.length > 0 && (
                     <div className="space-y-2">
                       <h4 className="text-sm font-medium">AI Suggestions:</h4>
-                      {processingResults.suggestions.map((suggestion, index) => (
+                      {processingResults.aiSuggestions.map((suggestion, index) => (
                         <div
                           key={index}
                           className="flex items-center justify-between bg-muted/50 rounded-lg p-3 hover:bg-muted transition-colors"
