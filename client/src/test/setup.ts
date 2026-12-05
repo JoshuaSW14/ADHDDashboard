@@ -4,10 +4,14 @@ import { cleanup } from '@testing-library/react';
 
 // Mock IntersectionObserver
 global.IntersectionObserver = class IntersectionObserver {
-  constructor() {}
+  root: Element | null = null;
+  rootMargin: string = '';
+  thresholds: ReadonlyArray<number> = [];
+  constructor(_callback: IntersectionObserverCallback, _options?: IntersectionObserverInit) {}
   disconnect() {}
   observe() {}
   unobserve() {}
+  takeRecords() { return []; }
 };
 
 // Mock ResizeObserver
@@ -57,7 +61,7 @@ global.AudioContext = class AudioContext {
   get destination() {
     return {};
   }
-};
+} as any;
 
 // Mock MediaRecorder for audio recording tests
 global.MediaRecorder = class MediaRecorder {
